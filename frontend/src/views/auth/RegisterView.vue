@@ -1,6 +1,7 @@
 <script setup>
 import { reactive, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
+import PasswordInput from '@/components/PasswordInput.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -232,14 +233,13 @@ async function submitRegister() {
               <label for="reg-password" class="block text-sm font-medium text-slate-700">
                 Password *
               </label>
-              <input
+              <PasswordInput
                 id="reg-password"
                 v-model="form.password"
-                type="password"
-                required
                 minlength="8"
+                autocomplete="new-password"
                 placeholder="Min 8 characters"
-                class="mt-1.5 w-full rounded-lg border border-[#E2E8F0] px-3.5 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
+                class="mt-1.5"
               />
               <p v-if="fieldErrors.password" class="mt-1 text-xs text-red-600">
                 {{ fieldErrors.password[0] }}
@@ -250,14 +250,13 @@ async function submitRegister() {
               <label for="reg-password-confirm" class="block text-sm font-medium text-slate-700">
                 Confirm Password *
               </label>
-              <input
+              <PasswordInput
                 id="reg-password-confirm"
                 v-model="form.password_confirmation"
-                type="password"
-                required
                 minlength="8"
+                autocomplete="new-password"
                 placeholder="Repeat password"
-                class="mt-1.5 w-full rounded-lg border border-[#E2E8F0] px-3.5 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
+                class="mt-1.5"
               />
             </div>
           </div>

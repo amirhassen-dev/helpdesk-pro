@@ -1,6 +1,7 @@
 <script setup>
 import { reactive, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
+import PasswordInput from '@/components/PasswordInput.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -85,14 +86,12 @@ function fillDemoAccount(email) {
                 Forgot password?
               </RouterLink>
             </div>
-            <input
+            <PasswordInput
               id="password"
               v-model="form.password"
-              type="password"
-              required
               autocomplete="current-password"
               placeholder="Enter your password"
-              class="mt-1.5 w-full rounded-lg border border-[#E2E8F0] px-3.5 py-2 text-sm text-slate-900 focus:border-[#2563EB] focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
+              class="mt-1.5"
             />
             <p v-if="fieldErrors.password" class="mt-1 text-xs text-red-600">
               {{ fieldErrors.password[0] }}
