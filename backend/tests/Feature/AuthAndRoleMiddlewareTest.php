@@ -145,7 +145,10 @@ class AuthAndRoleMiddlewareTest extends TestCase
         $agent = User::factory()->create(['role' => 'agent', 'user_type' => 'internal']);
         $requester = User::factory()->create(['role' => 'requester', 'user_type' => 'external']);
 
-        // Guest blocked
+        // Guest blocked even without Accept: application/json header
+        $this->get('/api/v1/auth/me')
+            ->assertUnauthorized()
+            ->assertJson(['message' => 'Unauthenticated.']);
         $this->getJson('/api/v1/admin/access-check')->assertUnauthorized();
 
         // Admin access
