@@ -6,12 +6,23 @@ export const useAuthStore = defineStore('auth', () => {
   const user = ref(null)
   const token = ref(localStorage.getItem('auth_token') || null)
   const loading = ref(false)
+  const initialized = ref(false)
 
-  const isAuthenticated = computed(() => Boolean(token.value))
+  const isAuthenticated = computed(() => Boolean(token.value && user.value))
   const role = computed(() => user.value?.role || null)
+  const userType = computed(() => user.value?.user_type || null)
 
-  function setToken(newToken) {
+  const homeRoute = computed(() => {
+    if (role.value === 'admin') return '/admin/dashboard'
+    if (role.value === 'agent') return '/agent/dashboard'
+    if (role.value === 'requester') return '/requester/dashboard'
+    return '/login'
+  })
+
+  function setSession(newToken, newUser) {
     token.value = newToken
+    user.value = newUser
+    initialized.value = true
     if (newToken) {
       localStorage.setItem('auth_token', newToken)
     } else {
@@ -19,18 +30,65 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  function clearAuth() {
+    token.value = null
+    user.value = null
+    initialized.value = true
+    localStorage.removeItem('auth_token')
+  }
+
+  async function register(payload) {
+    loading.value = true
+    try {
+      const { data } = await api.post('/auth/register', payload)
+      setSession(data.token, data.user)
+      return data
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function login(credentials) {
+    loading.value = true
+    try {
+      const { data } = await api.post('/auth/login', credentials)
+      setSession(data.token, data.user)
+      return data
+    } finally {
+      loading.value = false
+    }
+  }
+
   async function fetchMe() {
-    if (!token.value) return null
+    if (!token.value) {
+      initialized.value = true
+      user.value = null
+      return null
+    }
     loading.value = true
     try {
       const { data } = await api.get('/auth/me')
       user.value = data.user ?? data
       return user.value
     } catch {
-      setToken(null)
-      user.value = null
+      clearAuth()
       return null
     } finally {
+      initialized.value = true
+      loading.value = false
+    }
+  }
+
+  async function logout() {
+    loading.value = true
+    try {
+      if (token.value) {
+        await api.post('/auth/logout')
+      }
+    } catch {
+      // Ignore network/token errors during logout cleanup
+    } finally {
+      clearAuth()
       loading.value = false
     }
   }
@@ -39,9 +97,15 @@ export const useAuthStore = defineStore('auth', () => {
     user,
     token,
     loading,
+    initialized,
     isAuthenticated,
     role,
-    setToken,
+    userType,
+    homeRoute,
+    register,
+    login,
     fetchMe,
+    logout,
+    clearAuth,
   }
 })

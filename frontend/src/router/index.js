@@ -1,18 +1,83 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import HomeView from '@/views/HomeView.vue'
+import { useAuthStore } from '@/stores/auth'
+import AdminDashboardView from '@/views/admin/AdminDashboardView.vue'
+import AgentDashboardView from '@/views/agent/AgentDashboardView.vue'
+import LoginView from '@/views/auth/LoginView.vue'
+import RegisterView from '@/views/auth/RegisterView.vue'
+import RequesterDashboardView from '@/views/requester/RequesterDashboardView.vue'
+import UnauthorizedView from '@/views/UnauthorizedView.vue'
 
 const routes = [
   {
     path: '/',
-    name: 'home',
-    component: HomeView,
-    meta: { title: 'IT Helpdesk System — Phase 1 Setup' },
+    redirect: () => {
+      const auth = useAuthStore()
+      return auth.isAuthenticated ? auth.homeRoute : '/login'
+    },
+  },
+  {
+    path: '/login',
+    name: 'login',
+    component: LoginView,
+    meta: { guestOnly: true, title: 'Sign In — IT Helpdesk' },
+  },
+  {
+    path: '/register',
+    name: 'register',
+    component: RegisterView,
+    meta: { guestOnly: true, title: 'Customer Registration — IT Helpdesk' },
+  },
+  {
+    path: '/requester/dashboard',
+    name: 'requester.dashboard',
+    component: RequesterDashboardView,
+    meta: { requiresAuth: true, roles: ['requester'], title: 'Requester Dashboard' },
+  },
+  {
+    path: '/agent/dashboard',
+    name: 'agent.dashboard',
+    component: AgentDashboardView,
+    meta: { requiresAuth: true, roles: ['agent'], title: 'Agent Dashboard' },
+  },
+  {
+    path: '/admin/dashboard',
+    name: 'admin.dashboard',
+    component: AdminDashboardView,
+    meta: { requiresAuth: true, roles: ['admin'], title: 'Admin Dashboard' },
+  },
+  {
+    path: '/unauthorized',
+    name: 'unauthorized',
+    component: UnauthorizedView,
+    meta: { requiresAuth: true, title: 'Access Denied' },
   },
 ]
 
 const router = createRouter({
   history: createWebHistory(),
   routes,
+})
+
+router.beforeEach(async (to) => {
+  const auth = useAuthStore()
+
+  if (!auth.initialized) {
+    await auth.fetchMe()
+  }
+
+  if (to.meta.requiresAuth && !auth.isAuthenticated) {
+    return { name: 'login' }
+  }
+
+  if (to.meta.guestOnly && auth.isAuthenticated) {
+    return auth.homeRoute
+  }
+
+  if (to.meta.roles && !to.meta.roles.includes(auth.role)) {
+    return { name: 'unauthorized' }
+  }
+
+  return true
 })
 
 router.afterEach((to) => {
