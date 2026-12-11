@@ -2,6 +2,10 @@
 
 namespace App\Providers;
 
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +23,26 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Route password reset links directly to the Vue 3 SPA instead of the backend host
+        ResetPassword::createUrlUsing(function (object $notifiable, string $token): string {
+            $frontendUrl = rtrim((string) config('app.frontend_url', 'http://localhost:5173'), '/');
+
+            return sprintf(
+                '%s/reset-password?token=%s&email=%s',
+                $frontendUrl,
+                urlencode($token),
+                urlencode($notifiable->getEmailForPasswordReset())
+            );
+        });
+
+        // Limit password reset endpoints to 5 attempts per minute to prevent abuse
+        RateLimiter::for('password-reset', function (Request $request): array {
+            $email = strtolower((string) $request->input('email', ''));
+
+            return [
+                Limit::perMinute(5)->by($request->ip()),
+                Limit::perMinute(5)->by($request->ip().'|'.$email),
+            ];
+        });
     }
 }

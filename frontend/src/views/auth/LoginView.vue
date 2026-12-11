@@ -76,7 +76,15 @@ function fillDemoAccount(email) {
           </div>
 
           <div>
-            <label for="password" class="block text-sm font-medium text-slate-700">Password</label>
+            <div class="flex items-center justify-between">
+              <label for="password" class="block text-sm font-medium text-slate-700">Password</label>
+              <RouterLink
+                to="/forgot-password"
+                class="text-xs font-medium text-[#2563EB] hover:underline"
+              >
+                Forgot password?
+              </RouterLink>
+            </div>
             <input
               id="password"
               v-model="form.password"

@@ -2,8 +2,10 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import AdminDashboardView from '@/views/admin/AdminDashboardView.vue'
 import AgentDashboardView from '@/views/agent/AgentDashboardView.vue'
+import ForgotPasswordView from '@/views/auth/ForgotPasswordView.vue'
 import LoginView from '@/views/auth/LoginView.vue'
 import RegisterView from '@/views/auth/RegisterView.vue'
+import ResetPasswordView from '@/views/auth/ResetPasswordView.vue'
 import RequesterDashboardView from '@/views/requester/RequesterDashboardView.vue'
 import UnauthorizedView from '@/views/UnauthorizedView.vue'
 
@@ -26,6 +28,18 @@ const routes = [
     name: 'register',
     component: RegisterView,
     meta: { guestOnly: true, title: 'Customer Registration — IT Helpdesk' },
+  },
+  {
+    path: '/forgot-password',
+    name: 'forgot-password',
+    component: ForgotPasswordView,
+    meta: { guestOnly: true, title: 'Forgot Password — IT Helpdesk' },
+  },
+  {
+    path: '/reset-password',
+    name: 'reset-password',
+    component: ResetPasswordView,
+    meta: { title: 'Reset Password — IT Helpdesk' },
   },
   {
     path: '/requester/dashboard',

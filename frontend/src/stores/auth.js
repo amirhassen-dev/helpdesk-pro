@@ -93,6 +93,27 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  async function forgotPassword(email) {
+    loading.value = true
+    try {
+      const { data } = await api.post('/auth/forgot-password', { email })
+      return data
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function resetPassword(payload) {
+    loading.value = true
+    try {
+      const { data } = await api.post('/auth/reset-password', payload)
+      clearAuth()
+      return data
+    } finally {
+      loading.value = false
+    }
+  }
+
   return {
     user,
     token,
@@ -106,6 +127,8 @@ export const useAuthStore = defineStore('auth', () => {
     login,
     fetchMe,
     logout,
+    forgotPassword,
+    resetPassword,
     clearAuth,
   }
 })
