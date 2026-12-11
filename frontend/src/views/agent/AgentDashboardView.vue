@@ -1,4 +1,5 @@
 <script setup>
+import { RouterLink } from 'vue-router'
 import AppShell from '@/components/AppShell.vue'
 import { useAuthStore } from '@/stores/auth'
 
@@ -32,6 +33,15 @@ const auth = useAuthStore()
           >
             {{ cat.name }}
           </span>
+        </div>
+
+        <div class="mt-5">
+          <RouterLink
+            to="/agent/tickets"
+            class="inline-flex rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+          >
+            View Assigned Tickets
+          </RouterLink>
         </div>
       </div>
     </div>

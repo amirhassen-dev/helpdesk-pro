@@ -1,4 +1,5 @@
 <script setup>
+import { RouterLink } from 'vue-router'
 import AppShell from '@/components/AppShell.vue'
 import { useAuthStore } from '@/stores/auth'
 
@@ -14,9 +15,7 @@ const auth = useAuthStore()
         </p>
         <h2 class="mt-1 text-xl font-bold text-slate-900">Welcome, {{ auth.user?.name }}</h2>
         <p class="mt-1 text-sm text-slate-600">
-          Authenticated via Laravel Sanctum as <span class="font-mono">{{ auth.role }}</span> ({{
-            auth.userType
-          }}).
+          Submit technical issues and track progress in real time.
         </p>
 
         <div
@@ -29,6 +28,21 @@ const auth = useAuthStore()
           <p class="mt-1 text-xs text-slate-600">
             {{ auth.user.customer_organization.address || 'No address provided' }}
           </p>
+        </div>
+
+        <div class="mt-5 flex flex-wrap gap-3">
+          <RouterLink
+            to="/requester/tickets/create"
+            class="rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+          >
+            + Create New Ticket
+          </RouterLink>
+          <RouterLink
+            to="/requester/tickets"
+            class="rounded-lg border border-[#E2E8F0] bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            View My Tickets
+          </RouterLink>
         </div>
       </div>
     </div>

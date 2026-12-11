@@ -1,11 +1,16 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import AdminAgentsView from '@/views/admin/AdminAgentsView.vue'
 import AdminDashboardView from '@/views/admin/AdminDashboardView.vue'
+import AdminTicketsView from '@/views/admin/AdminTicketsView.vue'
 import AgentDashboardView from '@/views/agent/AgentDashboardView.vue'
+import AgentTicketsView from '@/views/agent/AgentTicketsView.vue'
 import ForgotPasswordView from '@/views/auth/ForgotPasswordView.vue'
 import LoginView from '@/views/auth/LoginView.vue'
 import RegisterView from '@/views/auth/RegisterView.vue'
 import ResetPasswordView from '@/views/auth/ResetPasswordView.vue'
+import CreateTicketView from '@/views/requester/CreateTicketView.vue'
+import MyTicketsView from '@/views/requester/MyTicketsView.vue'
 import RequesterDashboardView from '@/views/requester/RequesterDashboardView.vue'
 import UnauthorizedView from '@/views/UnauthorizedView.vue'
 
@@ -48,16 +53,46 @@ const routes = [
     meta: { requiresAuth: true, roles: ['requester'], title: 'Requester Dashboard' },
   },
   {
+    path: '/requester/tickets',
+    name: 'requester.tickets',
+    component: MyTicketsView,
+    meta: { requiresAuth: true, roles: ['requester'], title: 'My Tickets' },
+  },
+  {
+    path: '/requester/tickets/create',
+    name: 'requester.tickets.create',
+    component: CreateTicketView,
+    meta: { requiresAuth: true, roles: ['requester'], title: 'Create Ticket' },
+  },
+  {
     path: '/agent/dashboard',
     name: 'agent.dashboard',
     component: AgentDashboardView,
     meta: { requiresAuth: true, roles: ['agent'], title: 'Agent Dashboard' },
   },
   {
+    path: '/agent/tickets',
+    name: 'agent.tickets',
+    component: AgentTicketsView,
+    meta: { requiresAuth: true, roles: ['agent'], title: 'Assigned Tickets' },
+  },
+  {
     path: '/admin/dashboard',
     name: 'admin.dashboard',
     component: AdminDashboardView,
     meta: { requiresAuth: true, roles: ['admin'], title: 'Admin Dashboard' },
+  },
+  {
+    path: '/admin/agents',
+    name: 'admin.agents',
+    component: AdminAgentsView,
+    meta: { requiresAuth: true, roles: ['admin'], title: 'Agent Management' },
+  },
+  {
+    path: '/admin/tickets',
+    name: 'admin.tickets',
+    component: AdminTicketsView,
+    meta: { requiresAuth: true, roles: ['admin'], title: 'All Tickets & Smart Assignment' },
   },
   {
     path: '/unauthorized',

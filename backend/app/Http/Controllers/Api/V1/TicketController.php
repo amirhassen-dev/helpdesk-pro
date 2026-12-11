@@ -1,0 +1,253 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Concerns\ApiResponse;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Tickets\AssignTicketRequest;
+use App\Http\Requests\Tickets\StoreTicketRequest;
+use App\Http\Requests\Tickets\UpdateTicketRequest;
+use App\Http\Resources\TicketResource;
+use App\Models\Ticket;
+use App\Models\TicketAssignment;
+use App\Models\TicketHistory;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+
+class TicketController extends Controller
+{
+    use ApiResponse;
+
+    public function index(Request $request): JsonResponse
+    {
+        Gate::authorize('viewAny', Ticket::class);
+
+        $user = $request->user();
+
+        $query = Ticket::query()
+            ->with(['requester', 'agent.agentProfile', 'category', 'customerOrganization']);
+
+        if ($user->role === 'requester') {
+            $query->where('requester_id', $user->id);
+        } elseif ($user->role === 'agent') {
+            $query->where('agent_id', $user->id);
+        }
+
+        if ($status = $request->query('status')) {
+            $query->where('status', $status);
+        }
+
+        if ($priority = $request->query('priority')) {
+            $query->where('priority', $priority);
+        }
+
+        if ($categoryId = $request->query('category_id')) {
+            $query->where('category_id', (int) $categoryId);
+        }
+
+        if ($scope = $request->query('ticket_scope')) {
+            $query->where('ticket_scope', $scope);
+        }
+
+        if ($search = trim((string) $request->query('search', ''))) {
+            $query->where(function ($subQuery) use ($search): void {
+                $subQuery->where('ticket_number', 'like', "%{$search}%")
+                    ->orWhere('title', 'like', "%{$search}%");
+            });
+        }
+
+        if ($user->role === 'agent' || $request->query('sort') === 'priority') {
+            $query->orderByRaw(
+                "CASE priority WHEN 'critical' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 WHEN 'low' THEN 4 ELSE 5 END ASC"
+            )->orderByDesc('created_at');
+        } else {
+            $query->orderByDesc('created_at');
+        }
+
+        $paginator = $query->paginate(10);
+
+        return $this->successResponse([
+            'items' => TicketResource::collection($paginator->items()),
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'from' => $paginator->firstItem(),
+                'to' => $paginator->lastItem(),
+            ],
+        ], 'Tickets retrieved successfully.');
+    }
+
+    public function store(StoreTicketRequest $request): JsonResponse
+    {
+        Gate::authorize('create', Ticket::class);
+
+        $user = $request->user();
+        $data = $request->validated();
+
+        $ticket = DB::transaction(function () use ($user, $data): Ticket {
+            $ticketNumber = $this->generateNextTicketNumber();
+
+            $ticket = Ticket::create([
+                'ticket_number' => $ticketNumber,
+                'requester_id' => $user->id,
+                'agent_id' => null,
+                'category_id' => (int) $data['category_id'],
+                'customer_organization_id' => $user->customer_organization_id,
+                'service_location_id' => $data['service_location_id'] ?? null,
+                'ticket_scope' => $user->user_type,
+                'title' => $data['title'],
+                'description' => $data['description'],
+                'priority' => $data['priority'] ?? 'medium',
+                'status' => 'open',
+                'preferred_support_method' => $data['preferred_support_method'] ?? 'no_preference',
+                'contact_phone' => $data['contact_phone'],
+            ]);
+
+            TicketHistory::create([
+                'ticket_id' => $ticket->id,
+                'changed_by' => $user->id,
+                'old_status' => null,
+                'new_status' => 'open',
+                'note' => 'Ticket submitted.',
+            ]);
+
+            return $ticket;
+        });
+
+        $ticket->load(['requester', 'agent.agentProfile', 'category', 'customerOrganization', 'histories.changedBy']);
+
+        return $this->successResponse(
+            new TicketResource($ticket),
+            'Ticket created successfully.',
+            201
+        );
+    }
+
+    public function show(int $id): JsonResponse
+    {
+        $ticket = Ticket::with([
+            'requester',
+            'agent.agentProfile',
+            'category',
+            'customerOrganization',
+            'histories' => fn ($query) => $query->with('changedBy')->latest('created_at'),
+            'assignments' => fn ($query) => $query->with(['agent', 'assignedBy'])->latest('assigned_at'),
+        ])->findOrFail($id);
+
+        Gate::authorize('view', $ticket);
+
+        return $this->successResponse(
+            new TicketResource($ticket),
+            'Ticket retrieved successfully.'
+        );
+    }
+
+    public function update(UpdateTicketRequest $request, int $id): JsonResponse
+    {
+        $ticket = Ticket::findOrFail($id);
+
+        Gate::authorize('update', $ticket);
+
+        $ticket->update($request->validated());
+
+        $ticket->load([
+            'requester',
+            'agent.agentProfile',
+            'category',
+            'customerOrganization',
+            'histories' => fn ($query) => $query->with('changedBy')->latest('created_at'),
+        ]);
+
+        return $this->successResponse(
+            new TicketResource($ticket),
+            'Ticket updated successfully.'
+        );
+    }
+
+    public function assign(AssignTicketRequest $request, int $id): JsonResponse
+    {
+        $ticket = Ticket::findOrFail($id);
+
+        Gate::authorize('assign', $ticket);
+
+        $data = $request->validated();
+        $admin = $request->user();
+        $agent = User::where('role', 'agent')->where('is_active', true)->findOrFail((int) $data['agent_id']);
+
+        DB::transaction(function () use ($id, $admin, $agent, $data): void {
+            /** @var Ticket $lockedTicket */
+            $lockedTicket = Ticket::lockForUpdate()->findOrFail($id);
+            $oldStatus = $lockedTicket->status;
+
+            if ($lockedTicket->agent_id !== null) {
+                TicketAssignment::where('ticket_id', $lockedTicket->id)
+                    ->whereNull('unassigned_at')
+                    ->update(['unassigned_at' => now()]);
+            }
+
+            TicketAssignment::create([
+                'ticket_id' => $lockedTicket->id,
+                'agent_id' => $agent->id,
+                'assigned_by' => $admin->id,
+                'assigned_at' => now(),
+                'note' => $data['note'] ?? null,
+            ]);
+
+            $lockedTicket->agent_id = $agent->id;
+            if ($lockedTicket->status === 'open') {
+                $lockedTicket->status = 'assigned';
+            }
+            $lockedTicket->save();
+
+            TicketHistory::create([
+                'ticket_id' => $lockedTicket->id,
+                'changed_by' => $admin->id,
+                'old_status' => $oldStatus,
+                'new_status' => $lockedTicket->status,
+                'note' => $data['note'] ?? "Assigned to {$agent->name}.",
+            ]);
+        });
+
+        $updated = Ticket::with([
+            'requester',
+            'agent.agentProfile',
+            'category',
+            'customerOrganization',
+            'histories' => fn ($query) => $query->with('changedBy')->latest('created_at'),
+            'assignments' => fn ($query) => $query->with(['agent', 'assignedBy'])->latest('assigned_at'),
+        ])->findOrFail($id);
+
+        return $this->successResponse(
+            new TicketResource($updated),
+            'Ticket assigned successfully.'
+        );
+    }
+
+    private function generateNextTicketNumber(): string
+    {
+        $year = now()->format('Y');
+        $prefix = "TKT-{$year}-";
+
+        $existingNumbers = Ticket::withTrashed()
+            ->where('ticket_number', 'like', "{$prefix}%")
+            ->lockForUpdate()
+            ->pluck('ticket_number');
+
+        $maxSequence = 0;
+        foreach ($existingNumbers as $number) {
+            if (preg_match('/^TKT-\d{4}-(\d+)$/', (string) $number, $matches)) {
+                $seq = (int) $matches[1];
+                if ($seq > $maxSequence) {
+                    $maxSequence = $seq;
+                }
+            }
+        }
+
+        return sprintf('%s%05d', $prefix, $maxSequence + 1);
+    }
+}

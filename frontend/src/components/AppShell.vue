@@ -10,13 +10,24 @@ const mobileMenuOpen = ref(false)
 
 const navItems = computed(() => {
   if (auth.role === 'admin') {
-    return [{ label: 'Admin Dashboard', to: '/admin/dashboard' }]
+    return [
+      { label: 'Dashboard', to: '/admin/dashboard' },
+      { label: 'Agent Management', to: '/admin/agents' },
+      { label: 'All Tickets', to: '/admin/tickets' },
+    ]
   }
   if (auth.role === 'agent') {
-    return [{ label: 'Agent Dashboard', to: '/agent/dashboard' }]
+    return [
+      { label: 'Dashboard', to: '/agent/dashboard' },
+      { label: 'Assigned Tickets', to: '/agent/tickets' },
+    ]
   }
   if (auth.role === 'requester') {
-    return [{ label: 'Requester Dashboard', to: '/requester/dashboard' }]
+    return [
+      { label: 'Dashboard', to: '/requester/dashboard' },
+      { label: 'Create Ticket', to: '/requester/tickets/create' },
+      { label: 'My Tickets', to: '/requester/tickets' },
+    ]
   }
   return []
 })
@@ -41,7 +52,7 @@ async function handleLogout() {
         </div>
         <div>
           <p class="text-sm font-semibold leading-tight text-slate-900">Helpdesk Portal</p>
-          <p class="font-mono text-[11px] text-slate-500">v5.0 · Sanctum</p>
+          <p class="font-mono text-[11px] text-slate-500">v5.0 · Enterprise</p>
         </div>
       </div>
 
@@ -108,7 +119,12 @@ async function handleLogout() {
             v-for="item in navItems"
             :key="item.to"
             :to="item.to"
-            class="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+            class="block rounded-lg px-3 py-2 text-sm font-medium transition"
+            :class="
+              route.path === item.to
+                ? 'bg-blue-50 text-[#2563EB]'
+                : 'text-slate-700 hover:bg-slate-100'
+            "
             @click="mobileMenuOpen = false"
           >
             {{ item.label }}
