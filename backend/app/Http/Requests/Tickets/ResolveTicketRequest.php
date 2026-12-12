@@ -23,8 +23,8 @@ class ResolveTicketRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'root_cause' => ['required', 'string', 'min:3', 'max:2000'],
-            'resolution_notes' => ['required', 'string', 'min:3', 'max:5000'],
+            'root_cause' => ['required', 'string', 'min:5', 'max:2000'],
+            'resolution_notes' => ['required', 'string', 'min:5', 'max:5000'],
         ];
     }
 }

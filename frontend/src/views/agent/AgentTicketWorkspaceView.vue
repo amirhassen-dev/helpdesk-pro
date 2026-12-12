@@ -6,7 +6,11 @@ import AppointmentStatusBadge from '@/components/AppointmentStatusBadge.vue'
 import PaymentStatusBadge from '@/components/PaymentStatusBadge.vue'
 import PriorityBadge from '@/components/PriorityBadge.vue'
 import QuotationStatusBadge from '@/components/QuotationStatusBadge.vue'
+import ReopenTicketModal from '@/components/ReopenTicketModal.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import TicketAttachmentsSection from '@/components/TicketAttachmentsSection.vue'
+import TicketCommentsSection from '@/components/TicketCommentsSection.vue'
+import { useNotificationStore } from '@/stores/notificationStore'
 import { useQuotationPaymentStore } from '@/stores/quotationsPayments'
 import { useTicketStore } from '@/stores/tickets'
 import { useToastStore } from '@/stores/toast'
@@ -14,6 +18,7 @@ import { useToastStore } from '@/stores/toast'
 const route = useRoute()
 const ticketStore = useTicketStore()
 const qpStore = useQuotationPaymentStore()
+const notificationStore = useNotificationStore()
 const toast = useToastStore()
 
 const ticketId = computed(() => Number(route.params.id))
@@ -79,6 +84,27 @@ const resolveForm = reactive({
   resolution_notes: '',
 })
 
+// Work log form
+const savingWorkLog = ref(false)
+const workLogError = ref('')
+const workLogForm = reactive({
+  work_type: 'remote',
+  time_spent_minutes: 30,
+  work_description: '',
+})
+
+// Reopen modal
+const reopenModalOpen = ref(false)
+const reopening = ref(false)
+const reopenError = ref('')
+
+const formattedTotalTime = computed(() => {
+  const total = Number(ticketStore.totalTimeSpentMinutes || 0)
+  const hrs = Math.floor(total / 60)
+  const mins = total % 60
+  return hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`
+})
+
 const todayStr = new Date().toISOString().split('T')[0]
 const ticket = computed(() => ticketStore.currentTicket)
 const latestQuotation = computed(() => qpStore.ticketQuotations[0] || null)
@@ -117,6 +143,9 @@ async function loadWorkspace() {
       ticketStore.fetchCallLogs(ticketId.value),
       ticketStore.fetchAppointments(ticketId.value),
       ticketStore.fetchRequesterLocations(ticketId.value),
+      ticketStore.fetchComments(ticketId.value),
+      ticketStore.fetchAttachments(ticketId.value),
+      ticketStore.fetchWorkLogs(ticketId.value),
       qpStore.fetchTicketQuotations(ticketId.value),
       qpStore.fetchTicketPayments(ticketId.value),
     ])
@@ -294,10 +323,54 @@ async function submitResolution() {
   try {
     await ticketStore.resolveTicket(ticketId.value, { ...resolveForm })
     toast.show('Ticket marked as resolved.')
+    notificationStore.fetchNotifications()
   } catch (err) {
     resolveError.value = err.response?.data?.message || 'Unable to resolve ticket.'
   } finally {
     resolving.value = false
+  }
+}
+
+async function submitWorkLog() {
+  if (!workLogForm.work_description.trim()) {
+    workLogError.value = 'Please enter a work description.'
+    return
+  }
+
+  savingWorkLog.value = true
+  workLogError.value = ''
+  try {
+    await ticketStore.createWorkLog(ticketId.value, {
+      work_type: workLogForm.work_type,
+      time_spent_minutes: Number(workLogForm.time_spent_minutes),
+      work_description: workLogForm.work_description.trim(),
+    })
+    workLogForm.work_description = ''
+    workLogForm.time_spent_minutes = 30
+    toast.show('Work log recorded.')
+  } catch (err) {
+    const errors = err.response?.data?.errors
+    workLogError.value =
+      (errors ? Object.values(errors).flat()[0] : null) ||
+      err.response?.data?.message ||
+      'Unable to save work log.'
+  } finally {
+    savingWorkLog.value = false
+  }
+}
+
+async function submitReopen(note) {
+  reopening.value = true
+  reopenError.value = ''
+  try {
+    await ticketStore.reopenTicket(ticketId.value, { note })
+    reopenModalOpen.value = false
+    toast.show('Ticket reopened successfully.')
+    notificationStore.fetchNotifications()
+  } catch (err) {
+    reopenError.value = err.response?.data?.message || 'Unable to reopen ticket.'
+  } finally {
+    reopening.value = false
   }
 }
 
@@ -381,7 +454,7 @@ function formatLocationLabel(loc) {
             <div class="flex flex-wrap border-b border-[#E2E8F0] px-4">
               <button
                 type="button"
-                class="border-b-2 px-4 py-3 text-sm font-semibold transition"
+                class="flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition"
                 :class="
                   activeTab === 'overview'
                     ? 'border-[#2563EB] text-[#2563EB]'
@@ -389,7 +462,12 @@ function formatLocationLabel(loc) {
                 "
                 @click="activeTab = 'overview'"
               >
-                Overview
+                Overview &amp; Comments
+                <span
+                  class="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700"
+                >
+                  {{ ticketStore.comments.length }}
+                </span>
               </button>
               <button
                 type="button"
@@ -440,6 +518,23 @@ function formatLocationLabel(loc) {
                   class="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700"
                 >
                   {{ ticketStore.appointments.length }}
+                </span>
+              </button>
+              <button
+                type="button"
+                class="flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition"
+                :class="
+                  activeTab === 'worklogs'
+                    ? 'border-[#2563EB] text-[#2563EB]'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                "
+                @click="activeTab = 'worklogs'"
+              >
+                Work Logs
+                <span
+                  class="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700"
+                >
+                  {{ ticketStore.workLogs.length }}
                 </span>
               </button>
             </div>
@@ -506,6 +601,17 @@ function formatLocationLabel(loc) {
                   </li>
                 </ul>
               </div>
+
+              <TicketCommentsSection
+                :ticket-id="ticket.id"
+                :ticket-status="ticket.status"
+                :allow-internal-toggle="true"
+              />
+
+              <TicketAttachmentsSection
+                :ticket-id="ticket.id"
+                :ticket-status="ticket.status"
+              />
             </div>
 
             <!-- Phone Call Logs Tab -->
@@ -798,8 +904,127 @@ function formatLocationLabel(loc) {
               </form>
             </div>
 
+            <!-- Work Logs Tab -->
+            <div v-else-if="activeTab === 'worklogs'" class="space-y-6 p-6">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Engineering Work Logs</h3>
+                  <p class="mt-0.5 text-xs text-slate-500">
+                    Internal record of remote, physical, and investigative technical hours.
+                  </p>
+                </div>
+                <div
+                  class="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-[#2563EB]"
+                >
+                  <span>Total Time Logged:</span>
+                  <span class="font-mono font-bold">{{ formattedTotalTime }}</span>
+                </div>
+              </div>
+
+              <form
+                class="space-y-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"
+                @submit.prevent="submitWorkLog"
+              >
+                <div class="flex items-center justify-between">
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600">
+                    + Add Work Log
+                  </h4>
+                </div>
+
+                <div
+                  v-if="workLogError"
+                  class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+                >
+                  {{ workLogError }}
+                </div>
+
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label class="mb-1 block text-xs font-semibold text-slate-700">Work Type</label>
+                    <select
+                      v-model="workLogForm.work_type"
+                      class="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#2563EB] focus:outline-none"
+                    >
+                      <option value="remote">Remote Support</option>
+                      <option value="physical">Physical Support</option>
+                      <option value="investigation">Investigation / Triage</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="mb-1 block text-xs font-semibold text-slate-700">
+                      Time Spent (minutes)
+                    </label>
+                    <input
+                      v-model.number="workLogForm.time_spent_minutes"
+                      type="number"
+                      min="1"
+                      required
+                      class="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 font-mono text-xs text-slate-900 focus:border-[#2563EB] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label class="mb-1 block text-xs font-semibold text-slate-700">Description</label>
+                  <textarea
+                    v-model="workLogForm.work_description"
+                    rows="2"
+                    required
+                    placeholder="Describe diagnostics, configuration changes, or repairs performed..."
+                    class="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#2563EB] focus:outline-none"
+                  />
+                </div>
+
+                <div class="flex justify-end">
+                  <button
+                    type="submit"
+                    :disabled="savingWorkLog"
+                    class="rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
+                  >
+                    {{ savingWorkLog ? 'Saving...' : 'Add Work Log' }}
+                  </button>
+                </div>
+              </form>
+
+              <div
+                v-if="ticketStore.workLogs.length === 0"
+                class="rounded-lg border border-dashed border-slate-200 px-4 py-6 text-center text-xs text-slate-500"
+              >
+                No work logs recorded yet for this ticket.
+              </div>
+
+              <div v-else class="space-y-3">
+                <div
+                  v-for="log in ticketStore.workLogs"
+                  :key="log.id"
+                  class="rounded-lg border border-[#E2E8F0] bg-white p-4"
+                >
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <span
+                        class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-slate-700"
+                      >
+                        {{ log.work_type }}
+                      </span>
+                      <span
+                        class="rounded-full bg-blue-50 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#2563EB]"
+                      >
+                        {{ log.time_spent_minutes }} min
+                      </span>
+                    </div>
+                    <span class="text-xs text-slate-400">
+                      {{ log.user?.name || 'Staff' }} · {{ formatDateTime(log.created_at) }}
+                    </span>
+                  </div>
+                  <p class="mt-2 whitespace-pre-line text-sm text-slate-700">
+                    {{ log.work_description }}
+                  </p>
+                </div>
+              </div>
+            </div>
+
             <!-- Appointments Tab -->
-            <div v-else class="space-y-4 p-6">
+            <div v-else-if="activeTab === 'appointments'" class="space-y-4 p-6">
               <h3 class="text-sm font-semibold text-slate-900">Scheduled Onsite Visits</h3>
 
               <div
@@ -1132,58 +1357,99 @@ function formatLocationLabel(loc) {
             </form>
 
             <!-- Resolution Box (Gated by Payment Verification) -->
-            <form
-              class="space-y-3.5 rounded-xl border border-[#E2E8F0] bg-white p-5"
-              @submit.prevent="submitResolution"
-            >
+            <div class="space-y-3.5 rounded-xl border border-[#E2E8F0] bg-white p-5">
               <div class="flex items-center justify-between">
                 <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">
                   Resolution Box
                 </h3>
                 <span
-                  v-if="!ticket.is_payment_unlocked"
+                  v-if="ticket.ticket_scope === 'external' && !ticket.is_payment_unlocked"
                   class="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800"
                 >
                   Locked
                 </span>
-              </div>
-
-              <div
-                v-if="resolveError"
-                class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
-              >
-                {{ resolveError }}
-              </div>
-
-              <fieldset :disabled="!ticket.is_payment_unlocked || resolving" class="space-y-3 disabled:opacity-55">
-                <div>
-                  <label class="block text-xs font-medium text-slate-700">Root Cause *</label>
-                  <input
-                    v-model="resolveForm.root_cause"
-                    type="text"
-                    required
-                    placeholder="Root cause identified..."
-                    class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs"
-                  />
-                </div>
-                <div>
-                  <label class="block text-xs font-medium text-slate-700">Resolution Notes *</label>
-                  <textarea
-                    v-model="resolveForm.resolution_notes"
-                    rows="3"
-                    required
-                    placeholder="Steps performed to fix the issue..."
-                    class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  class="w-full rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+                <span
+                  v-else-if="['resolved', 'closed'].includes(ticket.status)"
+                  class="rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800"
                 >
-                  {{ resolving ? 'Resolving...' : 'Mark Ticket Resolved' }}
+                  {{ ticket.status === 'closed' ? 'Closed' : 'Resolved' }}
+                </span>
+              </div>
+
+              <div v-if="['resolved', 'closed'].includes(ticket.status)" class="space-y-3">
+                <div class="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs">
+                  <p class="font-semibold text-emerald-900">Root Cause</p>
+                  <p class="mt-0.5 whitespace-pre-line text-emerald-800">
+                    {{ ticket.root_cause || '—' }}
+                  </p>
+                  <p class="mt-2.5 font-semibold text-emerald-900">Resolution Notes</p>
+                  <p class="mt-0.5 whitespace-pre-line text-emerald-800">
+                    {{ ticket.resolution_notes || '—' }}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  class="w-full rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-100"
+                  @click="reopenError = ''; reopenModalOpen = true"
+                >
+                  Reopen Ticket
                 </button>
-              </fieldset>
-            </form>
+              </div>
+
+              <form v-else class="space-y-3.5" @submit.prevent="submitResolution">
+                <div
+                  v-if="ticket.ticket_scope === 'external' && !ticket.is_payment_unlocked"
+                  class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800"
+                >
+                  Blocked until Admin verifies payment.
+                </div>
+
+                <div
+                  v-if="resolveError"
+                  class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+                >
+                  {{ resolveError }}
+                </div>
+
+                <fieldset :disabled="!ticket.is_payment_unlocked || resolving" class="space-y-3 disabled:opacity-55">
+                  <div>
+                    <label class="block text-xs font-medium text-slate-700">Root Cause *</label>
+                    <textarea
+                      v-model="resolveForm.root_cause"
+                      rows="2"
+                      required
+                      placeholder="Root cause identified..."
+                      class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs focus:border-[#2563EB] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-slate-700">Resolution Notes *</label>
+                    <textarea
+                      v-model="resolveForm.resolution_notes"
+                      rows="3"
+                      required
+                      placeholder="Steps performed to fix the issue..."
+                      class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs focus:border-[#2563EB] focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    class="w-full rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+                  >
+                    {{ resolving ? 'Resolving...' : 'Mark as Resolved' }}
+                  </button>
+                </fieldset>
+              </form>
+
+              <ReopenTicketModal
+                :open="reopenModalOpen"
+                :submitting="reopening"
+                :error-message="reopenError"
+                @close="reopenModalOpen = false"
+                @submit="submitReopen"
+              />
+            </div>
           </div>
         </aside>
       </div>

@@ -11,6 +11,7 @@ use App\Models\Payment;
 use App\Models\PaymentTransaction;
 use App\Models\ServiceQuotation;
 use App\Models\Ticket;
+use App\Services\NotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -155,8 +156,11 @@ class PaymentController extends Controller
         return Storage::disk('local')->response($transaction->proof_file_path);
     }
 
-    public function verify(VerifyPaymentRequest $request, int $id): JsonResponse
-    {
+    public function verify(
+        VerifyPaymentRequest $request,
+        NotificationService $notifications,
+        int $id
+    ): JsonResponse {
         $payment = Payment::findOrFail($id);
 
         if ($payment->payment_status !== 'pending_verification') {
@@ -197,6 +201,10 @@ class PaymentController extends Controller
 
         $updated = Payment::with(['transactions' => fn ($q) => $q->latest('id'), 'quotation', 'verifiedBy', 'ticket.requester'])
             ->findOrFail($payment->id);
+
+        if ($data['action'] === 'verify') {
+            $notifications->notifyPaymentVerified($updated);
+        }
 
         return $this->successResponse(
             new PaymentResource($updated),

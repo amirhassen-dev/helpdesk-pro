@@ -6,7 +6,11 @@ import AppointmentStatusBadge from '@/components/AppointmentStatusBadge.vue'
 import PaymentStatusBadge from '@/components/PaymentStatusBadge.vue'
 import PriorityBadge from '@/components/PriorityBadge.vue'
 import QuotationStatusBadge from '@/components/QuotationStatusBadge.vue'
+import ReopenTicketModal from '@/components/ReopenTicketModal.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import TicketAttachmentsSection from '@/components/TicketAttachmentsSection.vue'
+import TicketCommentsSection from '@/components/TicketCommentsSection.vue'
+import { useNotificationStore } from '@/stores/notificationStore'
 import { useQuotationPaymentStore } from '@/stores/quotationsPayments'
 import { useTicketStore } from '@/stores/tickets'
 import { useToastStore } from '@/stores/toast'
@@ -14,6 +18,7 @@ import { useToastStore } from '@/stores/toast'
 const route = useRoute()
 const ticketStore = useTicketStore()
 const qpStore = useQuotationPaymentStore()
+const notificationStore = useNotificationStore()
 const toast = useToastStore()
 
 const ticketId = computed(() => Number(route.params.id))
@@ -42,6 +47,9 @@ const paymentForm = reactive({
 })
 
 const closingTicket = ref(false)
+const reopenModalOpen = ref(false)
+const reopening = ref(false)
+const reopenError = ref('')
 
 const editForm = reactive({
   title: '',
@@ -76,6 +84,8 @@ async function loadDetails() {
     })
     await Promise.all([
       ticketStore.fetchAppointments(ticketId.value),
+      ticketStore.fetchComments(ticketId.value),
+      ticketStore.fetchAttachments(ticketId.value),
       qpStore.fetchTicketQuotations(ticketId.value),
       qpStore.fetchTicketPayments(ticketId.value),
     ])
@@ -176,10 +186,26 @@ async function confirmCloseTicket() {
   try {
     await ticketStore.closeTicket(ticketId.value)
     toast.show('Ticket confirmed and closed.')
+    notificationStore.fetchNotifications()
   } catch (err) {
     toast.show(err.response?.data?.message || 'Unable to close ticket.', 'error')
   } finally {
     closingTicket.value = false
+  }
+}
+
+async function submitReopen(note) {
+  reopening.value = true
+  reopenError.value = ''
+  try {
+    await ticketStore.reopenTicket(ticketId.value, { note })
+    reopenModalOpen.value = false
+    toast.show('Ticket reopened and sent back to your agent.')
+    notificationStore.fetchNotifications()
+  } catch (err) {
+    reopenError.value = err.response?.data?.message || 'Unable to reopen ticket.'
+  } finally {
+    reopening.value = false
   }
 }
 
@@ -250,16 +276,6 @@ function formatDateTime(iso) {
 
         <div class="flex items-center gap-2">
           <button
-            v-if="ticket && ticket.status === 'resolved'"
-            type="button"
-            :disabled="closingTicket"
-            class="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-            @click="confirmCloseTicket"
-          >
-            {{ closingTicket ? 'Closing...' : 'Confirm Fix & Close Ticket' }}
-          </button>
-
-          <button
             v-if="ticket && ticket.status === 'open' && !editing"
             type="button"
             class="rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
@@ -287,6 +303,55 @@ function formatDateTime(iso) {
       <div v-else-if="ticket" class="grid gap-6 lg:grid-cols-12">
         <!-- Main Column -->
         <div class="space-y-5 lg:col-span-8">
+          <!-- Resolution Confirmation Banner -->
+          <div
+            v-if="ticket.status === 'resolved'"
+            class="rounded-xl border border-emerald-200 bg-emerald-50/80 p-6"
+          >
+            <div class="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <p class="font-mono text-xs font-bold uppercase tracking-wider text-emerald-700">
+                  Resolution Proposed
+                </p>
+                <h2 class="mt-0.5 text-base font-bold text-emerald-950">
+                  Your support specialist marked this ticket as resolved
+                </h2>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  :disabled="closingTicket"
+                  class="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                  @click="confirmCloseTicket"
+                >
+                  {{ closingTicket ? 'Closing...' : 'Confirm & Close Ticket' }}
+                </button>
+                <button
+                  type="button"
+                  class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-100"
+                  @click="reopenError = ''; reopenModalOpen = true"
+                >
+                  Reopen Ticket
+                </button>
+              </div>
+            </div>
+
+            <div class="mt-4 grid gap-3 rounded-lg border border-emerald-200 bg-white p-4 text-xs sm:grid-cols-2">
+              <div>
+                <p class="font-semibold uppercase tracking-wider text-slate-500">Root Cause</p>
+                <p class="mt-1 whitespace-pre-line text-slate-800">
+                  {{ ticket.root_cause || '—' }}
+                </p>
+              </div>
+              <div>
+                <p class="font-semibold uppercase tracking-wider text-slate-500">Resolution Notes</p>
+                <p class="mt-1 whitespace-pre-line text-slate-800">
+                  {{ ticket.resolution_notes || '—' }}
+                </p>
+              </div>
+            </div>
+          </div>
+
           <div class="rounded-xl border border-[#E2E8F0] bg-white p-6">
             <div class="flex flex-wrap items-center gap-2">
               <span class="font-mono text-xs font-bold text-[#2563EB]">
@@ -704,6 +769,18 @@ function formatDateTime(iso) {
             </ul>
           </div>
 
+          <!-- Public Comments & Attachments -->
+          <TicketCommentsSection
+            :ticket-id="ticket.id"
+            :ticket-status="ticket.status"
+            :allow-internal-toggle="false"
+          />
+
+          <TicketAttachmentsSection
+            :ticket-id="ticket.id"
+            :ticket-status="ticket.status"
+          />
+
           <!-- Status History -->
           <div class="rounded-xl border border-[#E2E8F0] bg-white p-6">
             <h3 class="text-sm font-bold text-slate-900">Status History</h3>
@@ -788,5 +865,13 @@ function formatDateTime(iso) {
         </form>
       </div>
     </div>
+
+    <ReopenTicketModal
+      :open="reopenModalOpen"
+      :submitting="reopening"
+      :error-message="reopenError"
+      @close="reopenModalOpen = false"
+      @submit="submitReopen"
+    />
   </AppShell>
 </template>

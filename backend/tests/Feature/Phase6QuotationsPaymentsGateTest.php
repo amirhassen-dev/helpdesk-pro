@@ -85,7 +85,7 @@ class Phase6QuotationsPaymentsGateTest extends TestCase
                 'resolution_notes' => 'Replaced unit.',
             ])
             ->assertStatus(422)
-            ->assertJsonPath('message', 'Payment must be verified by Admin before proceeding.');
+            ->assertJsonPath('message', 'Payment must be verified by Admin before resolving this ticket.');
 
         // 2. Requester & unassigned Agent cannot create quotation
         $this->actingAs($ctx['requester'])->postJson("/api/v1/tickets/{$ticketId}/quotations", [

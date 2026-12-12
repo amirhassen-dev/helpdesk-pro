@@ -7,15 +7,17 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 
 class PaymentGateService
 {
-    public function ensureUnlocked(Ticket $ticket): void
-    {
+    public function ensureUnlocked(
+        Ticket $ticket,
+        string $message = 'Payment must be verified by Admin before proceeding.'
+    ): void {
         if ($ticket->isPaymentUnlocked()) {
             return;
         }
 
         throw new HttpResponseException(response()->json([
             'success' => false,
-            'message' => 'Payment must be verified by Admin before proceeding.',
+            'message' => $message,
             'data' => null,
         ], 422));
     }

@@ -1,9 +1,12 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import AppHeader from '@/components/AppHeader.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useNotificationStore } from '@/stores/notificationStore'
 
 const auth = useAuthStore()
+const notificationStore = useNotificationStore()
 const router = useRouter()
 const route = useRoute()
 const mobileMenuOpen = ref(false)
@@ -49,6 +52,7 @@ function isNavActive(to) {
 }
 
 async function handleLogout() {
+  notificationStore.reset()
   await auth.logout()
   router.push('/login')
 }
@@ -137,7 +141,7 @@ async function handleLogout() {
             :to="item.to"
             class="block rounded-lg px-3 py-2 text-sm font-medium transition"
             :class="
-              route.path === item.to
+              isNavActive(item.to)
                 ? 'bg-blue-50 text-[#2563EB]'
                 : 'text-slate-700 hover:bg-slate-100'
             "
@@ -160,35 +164,7 @@ async function handleLogout() {
 
     <!-- Main Column -->
     <div class="lg:pl-60">
-      <header
-        class="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#E2E8F0] bg-white px-4 sm:px-6"
-      >
-        <div class="flex items-center gap-3">
-          <button
-            type="button"
-            class="rounded-lg border border-[#E2E8F0] px-2.5 py-1.5 text-xs font-medium text-slate-700 lg:hidden"
-            @click="mobileMenuOpen = true"
-          >
-            Menu
-          </button>
-          <h1 class="text-sm font-semibold text-slate-900">
-            {{ route.meta?.title || 'Dashboard' }}
-          </h1>
-        </div>
-
-        <div class="flex items-center gap-3">
-          <span class="hidden font-mono text-xs text-slate-500 sm:inline">
-            {{ auth.user?.phone || auth.user?.email }}
-          </span>
-          <button
-            type="button"
-            class="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-200"
-            @click="handleLogout"
-          >
-            Sign out
-          </button>
-        </div>
-      </header>
+      <AppHeader @open-mobile-menu="mobileMenuOpen = true" />
 
       <main class="p-4 sm:p-6">
         <slot />

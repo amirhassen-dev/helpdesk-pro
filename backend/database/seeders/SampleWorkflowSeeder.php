@@ -276,7 +276,7 @@ class SampleWorkflowSeeder extends Seeder
                 'ticket_id' => $internalTicket->id,
                 'user_id' => $swAgent->id,
                 'work_description' => 'Connected via remote session, fixed export folder ACL, and tested 2 PDF reports.',
-                'work_type' => 'remote_support',
+                'work_type' => 'remote',
                 'time_spent_minutes' => 25,
             ]);
         }

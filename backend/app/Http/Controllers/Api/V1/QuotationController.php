@@ -12,6 +12,7 @@ use App\Models\Payment;
 use App\Models\QuotationItem;
 use App\Models\ServiceQuotation;
 use App\Models\Ticket;
+use App\Services\NotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -137,8 +138,11 @@ class QuotationController extends Controller
         ], 'Admin quotations queue retrieved successfully.');
     }
 
-    public function adminApprove(AdminApproveQuotationRequest $request, int $id): JsonResponse
-    {
+    public function adminApprove(
+        AdminApproveQuotationRequest $request,
+        NotificationService $notifications,
+        int $id
+    ): JsonResponse {
         $quotation = ServiceQuotation::findOrFail($id);
 
         if ($quotation->status !== 'pending_admin') {
@@ -174,6 +178,10 @@ class QuotationController extends Controller
 
         $updated = ServiceQuotation::with(['items', 'preparedBy', 'approvedBy', 'ticket.requester'])
             ->findOrFail($quotation->id);
+
+        if ($data['action'] === 'approve') {
+            $notifications->notifyQuotationApprovedByAdmin($updated);
+        }
 
         return $this->successResponse(
             new ServiceQuotationResource($updated),

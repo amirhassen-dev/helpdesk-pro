@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Concerns\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Tickets\AssignTicketRequest;
+use App\Http\Requests\Tickets\ReopenTicketRequest;
 use App\Http\Requests\Tickets\ResolveTicketRequest;
 use App\Http\Requests\Tickets\StoreTicketRequest;
 use App\Http\Requests\Tickets\UpdateDiagnosisRequest;
@@ -14,6 +15,7 @@ use App\Models\Ticket;
 use App\Models\TicketAssignment;
 use App\Models\TicketHistory;
 use App\Models\User;
+use App\Services\NotificationService;
 use App\Services\PaymentGateService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -85,7 +87,7 @@ class TicketController extends Controller
         ], 'Tickets retrieved successfully.');
     }
 
-    public function store(StoreTicketRequest $request): JsonResponse
+    public function store(StoreTicketRequest $request, NotificationService $notifications): JsonResponse
     {
         Gate::authorize('create', Ticket::class);
 
@@ -123,6 +125,7 @@ class TicketController extends Controller
         });
 
         $ticket->load($this->detailRelations());
+        $notifications->notifyNewTicket($ticket);
 
         return $this->successResponse(
             new TicketResource($ticket),
@@ -196,7 +199,7 @@ class TicketController extends Controller
         );
     }
 
-    public function assign(AssignTicketRequest $request, int $id): JsonResponse
+    public function assign(AssignTicketRequest $request, NotificationService $notifications, int $id): JsonResponse
     {
         $ticket = Ticket::findOrFail($id);
 
@@ -241,6 +244,7 @@ class TicketController extends Controller
         });
 
         $updated = Ticket::with($this->detailRelations())->findOrFail($id);
+        $notifications->notifyAgentAssigned($updated, $agent);
 
         return $this->successResponse(
             new TicketResource($updated),
@@ -248,12 +252,16 @@ class TicketController extends Controller
         );
     }
 
-    public function resolve(ResolveTicketRequest $request, PaymentGateService $paymentGate, int $id): JsonResponse
-    {
+    public function resolve(
+        ResolveTicketRequest $request,
+        PaymentGateService $paymentGate,
+        NotificationService $notifications,
+        int $id
+    ): JsonResponse {
         $ticket = Ticket::with('latestPayment')->findOrFail($id);
 
         Gate::authorize('manageTechnicalWork', $ticket);
-        $paymentGate->ensureUnlocked($ticket);
+        $paymentGate->ensureUnlocked($ticket, 'Payment must be verified by Admin before resolving this ticket.');
 
         $data = $request->validated();
         $user = $request->user();
@@ -279,6 +287,7 @@ class TicketController extends Controller
         });
 
         $updated = Ticket::with($this->detailRelations())->findOrFail($id);
+        $notifications->notifyTicketResolved($updated);
 
         return $this->successResponse(
             new TicketResource($updated),
@@ -286,8 +295,12 @@ class TicketController extends Controller
         );
     }
 
-    public function close(Request $request, PaymentGateService $paymentGate, int $id): JsonResponse
-    {
+    public function close(
+        Request $request,
+        PaymentGateService $paymentGate,
+        NotificationService $notifications,
+        int $id
+    ): JsonResponse {
         $ticket = Ticket::with('latestPayment')->findOrFail($id);
         $user = $request->user();
 
@@ -322,10 +335,66 @@ class TicketController extends Controller
         });
 
         $updated = Ticket::with($this->detailRelations())->findOrFail($id);
+        $notifications->notifyTicketClosed($updated);
 
         return $this->successResponse(
             new TicketResource($updated),
             'Ticket closed successfully.'
+        );
+    }
+
+    public function reopen(
+        ReopenTicketRequest $request,
+        NotificationService $notifications,
+        int $id
+    ): JsonResponse {
+        $ticket = Ticket::findOrFail($id);
+        $user = $request->user();
+
+        Gate::authorize('view', $ticket);
+
+        if ($user->role === 'requester') {
+            if ($ticket->status === 'closed') {
+                return $this->errorResponse(
+                    'Forbidden. Closed tickets can only be reopened by an agent or admin.',
+                    403
+                );
+            }
+
+            if ($ticket->status !== 'resolved') {
+                return $this->errorResponse('Only resolved tickets can be reopened.', 422);
+            }
+        } elseif (! in_array($ticket->status, ['resolved', 'closed'], true)) {
+            return $this->errorResponse('Only resolved or closed tickets can be reopened.', 422);
+        }
+
+        $note = $request->validated('note');
+
+        DB::transaction(function () use ($id, $user, $note): void {
+            /** @var Ticket $lockedTicket */
+            $lockedTicket = Ticket::lockForUpdate()->findOrFail($id);
+            $oldStatus = $lockedTicket->status;
+
+            $lockedTicket->status = 'reopened';
+            $lockedTicket->resolved_at = null;
+            $lockedTicket->closed_at = null;
+            $lockedTicket->save();
+
+            TicketHistory::create([
+                'ticket_id' => $lockedTicket->id,
+                'changed_by' => $user->id,
+                'old_status' => $oldStatus,
+                'new_status' => 'reopened',
+                'note' => $note,
+            ]);
+        });
+
+        $updated = Ticket::with($this->detailRelations())->findOrFail($id);
+        $notifications->notifyTicketReopened($updated, $user, $note);
+
+        return $this->successResponse(
+            new TicketResource($updated),
+            'Ticket reopened successfully.'
         );
     }
 

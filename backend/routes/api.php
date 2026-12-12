@@ -2,13 +2,17 @@
 
 use App\Http\Controllers\Api\V1\Admin\AdminAgentController;
 use App\Http\Controllers\Api\V1\AppointmentController;
+use App\Http\Controllers\Api\V1\AttachmentController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CallLogController;
 use App\Http\Controllers\Api\V1\CategoryController;
+use App\Http\Controllers\Api\V1\CommentController;
+use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\QuotationController;
 use App\Http\Controllers\Api\V1\ServiceLocationController;
 use App\Http\Controllers\Api\V1\TicketController;
+use App\Http\Controllers\Api\V1\WorkLogController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -59,6 +63,7 @@ Route::prefix('v1')->group(function () {
             ->middleware(['role:admin', 'user_type:internal']);
         Route::post('/tickets/{id}/resolve', [TicketController::class, 'resolve'])->whereNumber('id');
         Route::post('/tickets/{id}/close', [TicketController::class, 'close'])->whereNumber('id');
+        Route::post('/tickets/{id}/reopen', [TicketController::class, 'reopen'])->whereNumber('id');
 
         // Phase 5: Phone Call Logs, Diagnosis, Requester Locations & Appointments
         Route::get('/tickets/{id}/call-logs', [CallLogController::class, 'index'])->whereNumber('id');
@@ -80,6 +85,24 @@ Route::prefix('v1')->group(function () {
         Route::post('/tickets/{id}/payments', [PaymentController::class, 'store'])->whereNumber('id');
         Route::get('/payment-transactions/{id}/proof', [PaymentController::class, 'proof'])->whereNumber('id');
 
+        // Phase 7: Comments, Attachments, Work Logs & Notifications
+        Route::get('/tickets/{id}/comments', [CommentController::class, 'index'])->whereNumber('id');
+        Route::post('/tickets/{id}/comments', [CommentController::class, 'store'])->whereNumber('id');
+        Route::put('/comments/{id}', [CommentController::class, 'update'])->whereNumber('id');
+        Route::delete('/comments/{id}', [CommentController::class, 'destroy'])->whereNumber('id');
+
+        Route::get('/tickets/{id}/attachments', [AttachmentController::class, 'index'])->whereNumber('id');
+        Route::post('/tickets/{id}/attachments', [AttachmentController::class, 'store'])->whereNumber('id');
+        Route::get('/attachments/{id}/download', [AttachmentController::class, 'download'])->whereNumber('id');
+        Route::delete('/attachments/{id}', [AttachmentController::class, 'destroy'])->whereNumber('id');
+
+        Route::get('/tickets/{id}/work-logs', [WorkLogController::class, 'index'])->whereNumber('id');
+        Route::post('/tickets/{id}/work-logs', [WorkLogController::class, 'store'])->whereNumber('id');
+
+        Route::get('/notifications', [NotificationController::class, 'index']);
+        Route::patch('/notifications/read-all', [NotificationController::class, 'markAllAsRead']);
+        Route::patch('/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->whereNumber('id');
+
         // Admin-only routes
         Route::prefix('admin')->middleware(['role:admin', 'user_type:internal'])->group(function () {
             Route::get('/access-check', fn (Request $request) => response()->json([
@@ -100,7 +123,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/payments', [PaymentController::class, 'adminIndex']);
         });
 
-        // Admin Quotation Approval & Payment Verification (matches /api/v1/quotations/{id}/admin-approve & /api/v1/payments/{id}/verify)
+        // Admin Quotation Approval & Payment Verification
         Route::middleware(['role:admin', 'user_type:internal'])->group(function () {
             Route::patch('/quotations/{id}/admin-approve', [QuotationController::class, 'adminApprove'])->whereNumber('id');
             Route::patch('/payments/{id}/verify', [PaymentController::class, 'verify'])->whereNumber('id');
