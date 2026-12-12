@@ -27,10 +27,24 @@ const navItems = computed(() => {
       { label: 'Dashboard', to: '/requester/dashboard' },
       { label: 'Create Ticket', to: '/requester/tickets/create' },
       { label: 'My Tickets', to: '/requester/tickets' },
+      { label: 'Service Locations', to: '/requester/locations' },
     ]
   }
   return []
 })
+
+function isNavActive(to) {
+  if (route.path === to) return true
+  if (to === '/agent/tickets' && route.path.startsWith('/agent/tickets/')) return true
+  if (
+    to === '/requester/tickets' &&
+    route.path.startsWith('/requester/tickets/') &&
+    route.path !== '/requester/tickets/create'
+  ) {
+    return true
+  }
+  return false
+}
 
 async function handleLogout() {
   await auth.logout()
@@ -63,7 +77,7 @@ async function handleLogout() {
           :to="item.to"
           class="flex items-center rounded-lg px-3 py-2 text-sm font-medium transition"
           :class="
-            route.path === item.to
+            isNavActive(item.to)
               ? 'bg-blue-50 text-[#2563EB]'
               : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
           "

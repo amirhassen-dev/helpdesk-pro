@@ -5,6 +5,7 @@ import AdminDashboardView from '@/views/admin/AdminDashboardView.vue'
 import AdminTicketsView from '@/views/admin/AdminTicketsView.vue'
 import AgentDashboardView from '@/views/agent/AgentDashboardView.vue'
 import AgentTicketsView from '@/views/agent/AgentTicketsView.vue'
+import AgentTicketWorkspaceView from '@/views/agent/AgentTicketWorkspaceView.vue'
 import ForgotPasswordView from '@/views/auth/ForgotPasswordView.vue'
 import LoginView from '@/views/auth/LoginView.vue'
 import RegisterView from '@/views/auth/RegisterView.vue'
@@ -12,6 +13,8 @@ import ResetPasswordView from '@/views/auth/ResetPasswordView.vue'
 import CreateTicketView from '@/views/requester/CreateTicketView.vue'
 import MyTicketsView from '@/views/requester/MyTicketsView.vue'
 import RequesterDashboardView from '@/views/requester/RequesterDashboardView.vue'
+import RequesterTicketDetailView from '@/views/requester/RequesterTicketDetailView.vue'
+import ServiceLocationsView from '@/views/requester/ServiceLocationsView.vue'
 import UnauthorizedView from '@/views/UnauthorizedView.vue'
 
 const routes = [
@@ -65,6 +68,18 @@ const routes = [
     meta: { requiresAuth: true, roles: ['requester'], title: 'Create Ticket' },
   },
   {
+    path: '/requester/tickets/:id',
+    name: 'requester.tickets.show',
+    component: RequesterTicketDetailView,
+    meta: { requiresAuth: true, roles: ['requester'], title: 'Ticket Details' },
+  },
+  {
+    path: '/requester/locations',
+    name: 'requester.locations',
+    component: ServiceLocationsView,
+    meta: { requiresAuth: true, roles: ['requester'], title: 'Service Locations' },
+  },
+  {
     path: '/agent/dashboard',
     name: 'agent.dashboard',
     component: AgentDashboardView,
@@ -75,6 +90,12 @@ const routes = [
     name: 'agent.tickets',
     component: AgentTicketsView,
     meta: { requiresAuth: true, roles: ['agent'], title: 'Assigned Tickets' },
+  },
+  {
+    path: '/agent/tickets/:id',
+    name: 'agent.tickets.workspace',
+    component: AgentTicketWorkspaceView,
+    meta: { requiresAuth: true, roles: ['agent'], title: 'Ticket Workspace' },
   },
   {
     path: '/admin/dashboard',

@@ -43,6 +43,12 @@ const auth = useAuthStore()
           >
             View My Tickets
           </RouterLink>
+          <RouterLink
+            to="/requester/locations"
+            class="rounded-lg border border-[#E2E8F0] bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Service Locations
+          </RouterLink>
         </div>
       </div>
     </div>

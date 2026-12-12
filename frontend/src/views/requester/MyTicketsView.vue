@@ -1,16 +1,15 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { onMounted, reactive } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
 import AppShell from '@/components/AppShell.vue'
 import Pagination from '@/components/Pagination.vue'
 import PriorityBadge from '@/components/PriorityBadge.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
-import TicketDetailModal from '@/components/TicketDetailModal.vue'
 import TicketFiltersBar from '@/components/TicketFiltersBar.vue'
 import { useTicketStore } from '@/stores/tickets'
 
+const router = useRouter()
 const ticketStore = useTicketStore()
-const selectedTicketId = ref(null)
 
 const filters = reactive({
   search: '',
@@ -53,7 +52,7 @@ function formatDate(iso) {
         <div>
           <h2 class="text-xl font-bold text-slate-900">My Tickets</h2>
           <p class="mt-0.5 text-sm text-slate-600">
-            Track status, assigned specialists, and updates across your submitted tickets.
+            Track status, assigned specialists, appointments, and updates across your tickets.
           </p>
         </div>
 
@@ -102,7 +101,7 @@ function formatDate(iso) {
                 v-for="ticket in ticketStore.tickets"
                 :key="ticket.id"
                 class="cursor-pointer hover:bg-slate-50/80"
-                @click="selectedTicketId = ticket.id"
+                @click="router.push(`/requester/tickets/${ticket.id}`)"
               >
                 <td class="px-5 py-4 font-mono text-xs font-semibold text-[#2563EB]">
                   {{ ticket.ticket_number }}
@@ -129,12 +128,5 @@ function formatDate(iso) {
         <Pagination :meta="ticketStore.meta" @page-change="loadTickets" />
       </div>
     </div>
-
-    <TicketDetailModal
-      :ticket-id="selectedTicketId"
-      :categories="ticketStore.categories"
-      @close="selectedTicketId = null"
-      @updated="loadTickets(filters.page)"
-    />
   </AppShell>
 </template>

@@ -48,4 +48,13 @@ class TicketPolicy
     {
         return $user->role === 'admin';
     }
+
+    public function manageTechnicalWork(User $user, Ticket $ticket): bool
+    {
+        if ($user->role === 'admin') {
+            return true;
+        }
+
+        return $user->role === 'agent' && (int) $ticket->agent_id === (int) $user->id;
+    }
 }

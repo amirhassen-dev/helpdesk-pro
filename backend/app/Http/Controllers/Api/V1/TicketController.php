@@ -6,6 +6,7 @@ use App\Http\Concerns\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Tickets\AssignTicketRequest;
 use App\Http\Requests\Tickets\StoreTicketRequest;
+use App\Http\Requests\Tickets\UpdateDiagnosisRequest;
 use App\Http\Requests\Tickets\UpdateTicketRequest;
 use App\Http\Resources\TicketResource;
 use App\Models\Ticket;
@@ -119,7 +120,7 @@ class TicketController extends Controller
             return $ticket;
         });
 
-        $ticket->load(['requester', 'agent.agentProfile', 'category', 'customerOrganization', 'histories.changedBy']);
+        $ticket->load($this->detailRelations());
 
         return $this->successResponse(
             new TicketResource($ticket),
@@ -130,14 +131,7 @@ class TicketController extends Controller
 
     public function show(int $id): JsonResponse
     {
-        $ticket = Ticket::with([
-            'requester',
-            'agent.agentProfile',
-            'category',
-            'customerOrganization',
-            'histories' => fn ($query) => $query->with('changedBy')->latest('created_at'),
-            'assignments' => fn ($query) => $query->with(['agent', 'assignedBy'])->latest('assigned_at'),
-        ])->findOrFail($id);
+        $ticket = Ticket::with($this->detailRelations())->findOrFail($id);
 
         Gate::authorize('view', $ticket);
 
@@ -155,17 +149,48 @@ class TicketController extends Controller
 
         $ticket->update($request->validated());
 
-        $ticket->load([
-            'requester',
-            'agent.agentProfile',
-            'category',
-            'customerOrganization',
-            'histories' => fn ($query) => $query->with('changedBy')->latest('created_at'),
-        ]);
+        $ticket->load($this->detailRelations());
 
         return $this->successResponse(
             new TicketResource($ticket),
             'Ticket updated successfully.'
+        );
+    }
+
+    public function updateDiagnosis(UpdateDiagnosisRequest $request, int $id): JsonResponse
+    {
+        $ticket = Ticket::findOrFail($id);
+
+        Gate::authorize('manageTechnicalWork', $ticket);
+
+        $data = $request->validated();
+        $user = $request->user();
+
+        DB::transaction(function () use ($id, $user, $data): void {
+            /** @var Ticket $lockedTicket */
+            $lockedTicket = Ticket::lockForUpdate()->findOrFail($id);
+            $lockedTicket->support_method = $data['support_method'];
+            $lockedTicket->support_method_reason = $data['support_method_reason'];
+
+            if ($lockedTicket->status === 'assigned') {
+                $lockedTicket->status = 'in_progress';
+                TicketHistory::create([
+                    'ticket_id' => $lockedTicket->id,
+                    'changed_by' => $user->id,
+                    'old_status' => 'assigned',
+                    'new_status' => 'in_progress',
+                    'note' => 'Diagnosis completed: '.$data['support_method'],
+                ]);
+            }
+
+            $lockedTicket->save();
+        });
+
+        $updated = Ticket::with($this->detailRelations())->findOrFail($id);
+
+        return $this->successResponse(
+            new TicketResource($updated),
+            'Diagnosis and support method saved successfully.'
         );
     }
 
@@ -213,19 +238,28 @@ class TicketController extends Controller
             ]);
         });
 
-        $updated = Ticket::with([
-            'requester',
-            'agent.agentProfile',
-            'category',
-            'customerOrganization',
-            'histories' => fn ($query) => $query->with('changedBy')->latest('created_at'),
-            'assignments' => fn ($query) => $query->with(['agent', 'assignedBy'])->latest('assigned_at'),
-        ])->findOrFail($id);
+        $updated = Ticket::with($this->detailRelations())->findOrFail($id);
 
         return $this->successResponse(
             new TicketResource($updated),
             'Ticket assigned successfully.'
         );
+    }
+
+    /**
+     * @return array<int|string, mixed>
+     */
+    private function detailRelations(): array
+    {
+        return [
+            'requester.department',
+            'agent.agentProfile',
+            'category',
+            'customerOrganization',
+            'serviceLocation',
+            'histories' => fn ($query) => $query->with('changedBy')->latest('created_at'),
+            'assignments' => fn ($query) => $query->with(['agent', 'assignedBy'])->latest('assigned_at'),
+        ];
     }
 
     private function generateNextTicketNumber(): string

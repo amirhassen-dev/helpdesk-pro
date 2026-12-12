@@ -14,6 +14,10 @@ export const useTicketStore = defineStore('tickets', () => {
   })
   const categories = ref([])
   const currentTicket = ref(null)
+  const callLogs = ref([])
+  const appointments = ref([])
+  const requesterLocations = ref([])
+  const todayAppointments = ref([])
   const loading = ref(false)
 
   async function fetchActiveCategories() {
@@ -69,11 +73,75 @@ export const useTicketStore = defineStore('tickets', () => {
     return data
   }
 
+  async function fetchCallLogs(ticketId) {
+    const { data } = await api.get(`/tickets/${ticketId}/call-logs`)
+    callLogs.value = data.data || []
+    return callLogs.value
+  }
+
+  async function createCallLog(ticketId, payload) {
+    const { data } = await api.post(`/tickets/${ticketId}/call-logs`, payload)
+    if (data.data) {
+      callLogs.value = [data.data, ...callLogs.value]
+    }
+    return data
+  }
+
+  async function saveDiagnosis(ticketId, payload) {
+    const { data } = await api.patch(`/tickets/${ticketId}/diagnosis`, payload)
+    if (data.data) {
+      currentTicket.value = data.data
+    }
+    return data
+  }
+
+  async function fetchRequesterLocations(ticketId) {
+    const { data } = await api.get(`/tickets/${ticketId}/requester-locations`)
+    requesterLocations.value = data.data || []
+    return requesterLocations.value
+  }
+
+  async function fetchAppointments(ticketId) {
+    const { data } = await api.get(`/tickets/${ticketId}/appointments`)
+    appointments.value = data.data || []
+    return appointments.value
+  }
+
+  async function createAppointment(ticketId, payload) {
+    const { data } = await api.post(`/tickets/${ticketId}/appointments`, payload)
+    await Promise.all([fetchAppointments(ticketId), fetchTicket(ticketId)])
+    return data
+  }
+
+  async function updateAppointment(appointmentId, ticketId, payload) {
+    const { data } = await api.put(`/appointments/${appointmentId}`, payload)
+    await fetchAppointments(ticketId)
+    return data
+  }
+
+  async function updateAppointmentStatus(appointmentId, ticketId, payload) {
+    const { data } = await api.patch(`/appointments/${appointmentId}/status`, payload)
+    if (ticketId) {
+      await fetchAppointments(ticketId)
+    }
+    return data
+  }
+
+  async function fetchTodayAppointments() {
+    const { data } = await api.get('/agent/appointments/today')
+    todayAppointments.value = data.data || []
+    return todayAppointments.value
+  }
+
   return {
     tickets,
     meta,
     categories,
     currentTicket,
+    callLogs,
+    appointments,
+    requesterLocations,
+    todayAppointments,
     loading,
     fetchActiveCategories,
     fetchTickets,
@@ -81,5 +149,14 @@ export const useTicketStore = defineStore('tickets', () => {
     fetchTicket,
     updateTicket,
     assignTicket,
+    fetchCallLogs,
+    createCallLog,
+    saveDiagnosis,
+    fetchRequesterLocations,
+    fetchAppointments,
+    createAppointment,
+    updateAppointment,
+    updateAppointmentStatus,
+    fetchTodayAppointments,
   }
 })

@@ -44,6 +44,12 @@ class TicketResource extends JsonResource
                 'email' => $this->requester->email,
                 'phone' => $this->requester->phone,
                 'user_type' => $this->requester->user_type,
+                'department' => $this->requester->relationLoaded('department') && $this->requester->department
+                    ? [
+                        'id' => $this->requester->department->id,
+                        'name' => $this->requester->department->name,
+                    ]
+                    : null,
             ]),
             'agent' => $this->whenLoaded('agent', function () {
                 if (! $this->agent) {
@@ -78,6 +84,13 @@ class TicketResource extends JsonResource
                     'id' => $this->customerOrganization->id,
                     'organization_name' => $this->customerOrganization->organization_name,
                 ];
+            }),
+            'service_location' => $this->whenLoaded('serviceLocation', function () {
+                if (! $this->serviceLocation) {
+                    return null;
+                }
+
+                return new ServiceLocationResource($this->serviceLocation);
             }),
             'histories' => TicketHistoryResource::collection($this->whenLoaded('histories')),
             'assignments' => TicketAssignmentResource::collection($this->whenLoaded('assignments')),

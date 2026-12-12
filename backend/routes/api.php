@@ -1,8 +1,11 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Admin\AdminAgentController;
+use App\Http\Controllers\Api\V1\AppointmentController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CallLogController;
 use App\Http\Controllers\Api\V1\CategoryController;
+use App\Http\Controllers\Api\V1\ServiceLocationController;
 use App\Http\Controllers\Api\V1\TicketController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -38,6 +41,12 @@ Route::prefix('v1')->group(function () {
         // Active categories for ticket creation & filters
         Route::get('/categories', [CategoryController::class, 'activeIndex']);
 
+        // Service Locations (Requester CRUD & Agent/Admin ticket requester lookup)
+        Route::get('/service-locations', [ServiceLocationController::class, 'index']);
+        Route::post('/service-locations', [ServiceLocationController::class, 'store']);
+        Route::put('/service-locations/{id}', [ServiceLocationController::class, 'update'])->whereNumber('id');
+        Route::delete('/service-locations/{id}', [ServiceLocationController::class, 'destroy'])->whereNumber('id');
+
         // Core ticket endpoints (authorized per-role via TicketPolicy)
         Route::get('/tickets', [TicketController::class, 'index']);
         Route::post('/tickets', [TicketController::class, 'store']);
@@ -46,6 +55,17 @@ Route::prefix('v1')->group(function () {
         Route::post('/tickets/{id}/assign', [TicketController::class, 'assign'])
             ->whereNumber('id')
             ->middleware(['role:admin', 'user_type:internal']);
+
+        // Phase 5: Phone Call Logs, Diagnosis, Requester Locations & Appointments
+        Route::get('/tickets/{id}/call-logs', [CallLogController::class, 'index'])->whereNumber('id');
+        Route::post('/tickets/{id}/call-logs', [CallLogController::class, 'store'])->whereNumber('id');
+        Route::patch('/tickets/{id}/diagnosis', [TicketController::class, 'updateDiagnosis'])->whereNumber('id');
+        Route::get('/tickets/{id}/requester-locations', [ServiceLocationController::class, 'requesterLocations'])->whereNumber('id');
+        Route::get('/tickets/{id}/appointments', [AppointmentController::class, 'index'])->whereNumber('id');
+        Route::post('/tickets/{id}/appointments', [AppointmentController::class, 'store'])->whereNumber('id');
+
+        Route::put('/appointments/{id}', [AppointmentController::class, 'update'])->whereNumber('id');
+        Route::patch('/appointments/{id}/status', [AppointmentController::class, 'updateStatus'])->whereNumber('id');
 
         // Admin-only routes
         Route::prefix('admin')->middleware(['role:admin', 'user_type:internal'])->group(function () {
@@ -64,13 +84,16 @@ Route::prefix('v1')->group(function () {
                 ->whereNumber('id');
         });
 
+        // Agent-only routes
         Route::prefix('agent')->middleware(['role:agent', 'user_type:internal'])->group(function () {
             Route::get('/access-check', fn (Request $request) => response()->json([
                 'scope' => 'agent',
                 'user_id' => $request->user()->id,
             ]));
+            Route::get('/appointments/today', [AppointmentController::class, 'todayForAgent']);
         });
 
+        // Requester-only routes
         Route::prefix('requester')->middleware(['role:requester'])->group(function () {
             Route::get('/access-check', fn (Request $request) => response()->json([
                 'scope' => 'requester',

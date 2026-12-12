@@ -1,12 +1,14 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import AppShell from '@/components/AppShell.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useServiceLocationStore } from '@/stores/serviceLocations'
 import { useTicketStore } from '@/stores/tickets'
 import { useToastStore } from '@/stores/toast'
 
 const auth = useAuthStore()
+const locationStore = useServiceLocationStore()
 const ticketStore = useTicketStore()
 const toast = useToastStore()
 const router = useRouter()
@@ -21,6 +23,7 @@ const form = reactive({
   priority: 'medium',
   contact_phone: auth.user?.phone || '',
   preferred_support_method: 'no_preference',
+  service_location_id: '',
   description: '',
 })
 
@@ -43,7 +46,7 @@ const supportMethods = [
 ]
 
 onMounted(async () => {
-  await ticketStore.fetchActiveCategories()
+  await Promise.all([ticketStore.fetchActiveCategories(), locationStore.fetchMyLocations()])
   if (!form.contact_phone && auth.user?.phone) {
     form.contact_phone = auth.user.phone
   }
@@ -58,6 +61,10 @@ async function submitTicket() {
     const res = await ticketStore.createTicket({
       ...form,
       category_id: Number(form.category_id),
+      service_location_id:
+        form.preferred_support_method === 'physical' && form.service_location_id
+          ? Number(form.service_location_id)
+          : null,
     })
     const createdNumber = res.data?.ticket_number || 'Ticket'
     toast.show(`${createdNumber} submitted successfully.`)
@@ -166,6 +173,39 @@ async function submitTicket() {
             </div>
           </div>
 
+          <!-- Conditional Physical Service Location Picker -->
+          <div
+            v-if="form.preferred_support_method === 'physical'"
+            class="rounded-xl border border-blue-200 bg-blue-50/40 p-4"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <label for="ticket-location" class="block text-xs font-semibold text-slate-800">
+                Preferred Physical Service Location (Optional)
+              </label>
+              <RouterLink
+                to="/requester/locations"
+                class="text-xs font-semibold text-[#2563EB] hover:underline"
+              >
+                Manage Locations →
+              </RouterLink>
+            </div>
+            <select
+              v-if="locationStore.locations.length"
+              id="ticket-location"
+              v-model="form.service_location_id"
+              class="mt-2 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
+            >
+              <option value="">Select a saved address (or confirm later)</option>
+              <option v-for="loc in locationStore.locations" :key="loc.id" :value="loc.id">
+                {{ loc.city }}, {{ loc.sub_city }} — {{ loc.address }}
+              </option>
+            </select>
+            <p v-else class="mt-1.5 text-xs text-slate-600">
+              No saved addresses yet. You can add one under Service Locations before your onsite
+              visit.
+            </p>
+          </div>
+
           <div>
             <span class="block text-sm font-medium text-slate-700">
               Preferred Support Method
@@ -202,6 +242,39 @@ async function submitTicket() {
                 </p>
               </label>
             </div>
+          </div>
+
+          <!-- Conditional Physical Service Location Picker -->
+          <div
+            v-if="form.preferred_support_method === 'physical'"
+            class="rounded-xl border border-blue-200 bg-blue-50/40 p-4"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <label for="ticket-location" class="block text-xs font-semibold text-slate-800">
+                Preferred Physical Service Location (Optional)
+              </label>
+              <RouterLink
+                to="/requester/locations"
+                class="text-xs font-semibold text-[#2563EB] hover:underline"
+              >
+                Manage Locations →
+              </RouterLink>
+            </div>
+            <select
+              v-if="locationStore.locations.length"
+              id="ticket-location"
+              v-model="form.service_location_id"
+              class="mt-2 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
+            >
+              <option value="">Select a saved address (or confirm later)</option>
+              <option v-for="loc in locationStore.locations" :key="loc.id" :value="loc.id">
+                {{ loc.city }}, {{ loc.sub_city }} — {{ loc.address }}
+              </option>
+            </select>
+            <p v-else class="mt-1.5 text-xs text-slate-600">
+              No saved addresses yet. You can add one under Service Locations before your onsite
+              visit.
+            </p>
           </div>
 
           <div>
