@@ -17,6 +17,7 @@ use App\Models\TicketHistory;
 use App\Models\User;
 use App\Services\NotificationService;
 use App\Services\PaymentGateService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -30,10 +31,22 @@ class TicketController extends Controller
     {
         Gate::authorize('viewAny', Ticket::class);
 
+        $validated = $request->validate([
+            'from_date' => ['nullable', 'date'],
+            'to_date' => ['nullable', 'date', 'after_or_equal:from_date'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
+        ]);
+
         $user = $request->user();
 
         $query = Ticket::query()
-            ->with(['requester', 'agent.agentProfile', 'category', 'customerOrganization', 'latestPayment']);
+            ->with([
+                'requester.department',
+                'agent.agentProfile',
+                'category',
+                'customerOrganization',
+                'latestPayment',
+            ]);
 
         if ($user->role === 'requester') {
             $query->where('requester_id', $user->id);
@@ -57,10 +70,49 @@ class TicketController extends Controller
             $query->where('ticket_scope', $scope);
         }
 
+        if (filter_var($request->query('unassigned'), FILTER_VALIDATE_BOOLEAN)) {
+            $query->whereNull('agent_id');
+        } elseif ($agentId = $request->query('agent_id')) {
+            $query->where('agent_id', (int) $agentId);
+        }
+
+        if ($orgId = $request->query('customer_organization_id')) {
+            $query->where('customer_organization_id', (int) $orgId);
+        }
+
+        if ($departmentId = $request->query('department_id')) {
+            $query->whereHas('requester', fn ($sub) => $sub->where('department_id', (int) $departmentId));
+        }
+
+        if ($paymentStatus = $request->query('payment_status')) {
+            if ($paymentStatus === 'not_required') {
+                $query->where('ticket_scope', 'internal');
+            } elseif ($paymentStatus === 'unpaid') {
+                $query->where('ticket_scope', 'external')
+                    ->where(function ($sub): void {
+                        $sub->whereHas('latestPayment', fn ($p) => $p->where('payment_status', 'unpaid'))
+                            ->orWhereDoesntHave('payments');
+                    });
+            } elseif (in_array($paymentStatus, ['pending_verification', 'paid', 'rejected'], true)) {
+                $query->where('ticket_scope', 'external')
+                    ->whereHas('latestPayment', fn ($p) => $p->where('payment_status', $paymentStatus));
+            }
+        }
+
+        if (! empty($validated['from_date'])) {
+            $query->where('created_at', '>=', Carbon::parse($validated['from_date'])->startOfDay());
+        }
+
+        if (! empty($validated['to_date'])) {
+            $query->where('created_at', '<=', Carbon::parse($validated['to_date'])->endOfDay());
+        }
+
         if ($search = trim((string) $request->query('search', ''))) {
             $query->where(function ($subQuery) use ($search): void {
                 $subQuery->where('ticket_number', 'like', "%{$search}%")
-                    ->orWhere('title', 'like', "%{$search}%");
+                    ->orWhere('title', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%")
+                    ->orWhere('contact_phone', 'like', "%{$search}%");
             });
         }
 
@@ -72,19 +124,14 @@ class TicketController extends Controller
             $query->orderByDesc('created_at');
         }
 
-        $paginator = $query->paginate(10);
+        $perPage = min(max((int) ($validated['per_page'] ?? 10), 1), 50);
+        $paginator = $query->paginate($perPage);
 
-        return $this->successResponse([
-            'items' => TicketResource::collection($paginator->items()),
-            'meta' => [
-                'current_page' => $paginator->currentPage(),
-                'last_page' => $paginator->lastPage(),
-                'per_page' => $paginator->perPage(),
-                'total' => $paginator->total(),
-                'from' => $paginator->firstItem(),
-                'to' => $paginator->lastItem(),
-            ],
-        ], 'Tickets retrieved successfully.');
+        return $this->paginatedResponse(
+            $paginator,
+            TicketResource::collection($paginator->items()),
+            'Tickets retrieved successfully.'
+        );
     }
 
     public function store(StoreTicketRequest $request, NotificationService $notifications): JsonResponse

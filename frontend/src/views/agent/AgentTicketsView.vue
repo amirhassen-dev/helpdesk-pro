@@ -4,8 +4,8 @@ import { useRouter } from 'vue-router'
 import AppShell from '@/components/AppShell.vue'
 import Pagination from '@/components/Pagination.vue'
 import PriorityBadge from '@/components/PriorityBadge.vue'
+import SearchFilter from '@/components/SearchFilter.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
-import TicketFiltersBar from '@/components/TicketFiltersBar.vue'
 import { useTicketStore } from '@/stores/tickets'
 
 const router = useRouter()
@@ -14,8 +14,11 @@ const ticketStore = useTicketStore()
 const filters = reactive({
   search: '',
   status: '',
+  payment_status: '',
   priority: '',
   category_id: '',
+  from_date: '',
+  to_date: '',
   sort: 'priority',
   page: 1,
 })
@@ -29,8 +32,11 @@ function resetFilters() {
   Object.assign(filters, {
     search: '',
     status: '',
+    payment_status: '',
     priority: '',
     category_id: '',
+    from_date: '',
+    to_date: '',
     sort: 'priority',
     page: 1,
   })
@@ -57,11 +63,14 @@ onMounted(async () => {
         </p>
       </div>
 
-      <TicketFiltersBar
+      <SearchFilter
         v-model:search="filters.search"
         v-model:status="filters.status"
+        v-model:payment-status="filters.payment_status"
         v-model:priority="filters.priority"
         v-model:category-id="filters.category_id"
+        v-model:from-date="filters.from_date"
+        v-model:to-date="filters.to_date"
         :categories="ticketStore.categories"
         @apply="loadTickets(1)"
         @reset="resetFilters"

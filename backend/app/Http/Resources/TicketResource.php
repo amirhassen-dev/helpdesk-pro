@@ -36,6 +36,10 @@ class TicketResource extends JsonResource
             'resolution_notes' => $this->resolution_notes,
             'is_payment_unlocked' => $this->isPaymentUnlocked(),
             'payment_status' => $this->resolvedPaymentStatus(),
+            'pending_customer_quotations_count' => $this->when(
+                isset($this->pending_customer_quotations_count),
+                fn () => (int) $this->pending_customer_quotations_count
+            ),
             'resolved_at' => $this->resolved_at?->toIso8601String(),
             'closed_at' => $this->closed_at?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),

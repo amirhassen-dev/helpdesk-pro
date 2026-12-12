@@ -1,15 +1,17 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import AppShell from '@/components/AppShell.vue'
 import Pagination from '@/components/Pagination.vue'
 import PriorityBadge from '@/components/PriorityBadge.vue'
+import SearchFilter from '@/components/SearchFilter.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import TicketDetailModal from '@/components/TicketDetailModal.vue'
-import TicketFiltersBar from '@/components/TicketFiltersBar.vue'
 import { useAdminAgentStore } from '@/stores/adminAgents'
 import { useTicketStore } from '@/stores/tickets'
 import { useToastStore } from '@/stores/toast'
 
+const route = useRoute()
 const ticketStore = useTicketStore()
 const agentStore = useAdminAgentStore()
 const toast = useToastStore()
@@ -30,14 +32,21 @@ const filters = reactive({
   search: '',
   ticket_scope: '',
   status: '',
+  payment_status: '',
   priority: '',
   category_id: '',
+  unassigned: false,
+  from_date: '',
+  to_date: '',
   page: 1,
 })
 
 async function loadTickets(page = 1) {
   filters.page = page
-  await ticketStore.fetchTickets({ ...filters })
+  await ticketStore.fetchTickets({
+    ...filters,
+    unassigned: filters.unassigned ? 'true' : '',
+  })
 }
 
 function resetFilters() {
@@ -45,8 +54,12 @@ function resetFilters() {
     search: '',
     ticket_scope: '',
     status: '',
+    payment_status: '',
     priority: '',
     category_id: '',
+    unassigned: false,
+    from_date: '',
+    to_date: '',
     page: 1,
   })
   loadTickets(1)
@@ -95,7 +108,19 @@ async function confirmAssignment() {
 }
 
 onMounted(async () => {
+  if (route.query.unassigned === 'true') {
+    filters.unassigned = true
+  }
   await Promise.all([agentStore.fetchCategories(), loadTickets(1)])
+  if (route.query.assign) {
+    const assignId = Number(route.query.assign)
+    const found =
+      ticketStore.tickets.find((t) => t.id === assignId) ||
+      (await ticketStore.fetchTicket(assignId).catch(() => null))
+    if (found) {
+      await openAssignModal(found)
+    }
+  }
 })
 
 function formatDate(iso) {
@@ -115,14 +140,19 @@ function formatDate(iso) {
         </p>
       </div>
 
-      <TicketFiltersBar
+      <SearchFilter
         v-model:search="filters.search"
         v-model:scope="filters.ticket_scope"
         v-model:status="filters.status"
+        v-model:payment-status="filters.payment_status"
         v-model:priority="filters.priority"
         v-model:category-id="filters.category_id"
+        v-model:unassigned="filters.unassigned"
+        v-model:from-date="filters.from_date"
+        v-model:to-date="filters.to_date"
         :categories="agentStore.categories"
         :show-scope="true"
+        :show-unassigned="true"
         @apply="loadTickets(1)"
         @reset="resetFilters"
       />

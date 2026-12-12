@@ -1,10 +1,15 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import AdminAgentsView from '@/views/admin/AdminAgentsView.vue'
+import AdminCategoriesView from '@/views/admin/AdminCategoriesView.vue'
 import AdminDashboardView from '@/views/admin/AdminDashboardView.vue'
+import AdminDepartmentsView from '@/views/admin/AdminDepartmentsView.vue'
+import AdminOrganizationsView from '@/views/admin/AdminOrganizationsView.vue'
 import AdminPaymentsView from '@/views/admin/AdminPaymentsView.vue'
 import AdminQuotationsView from '@/views/admin/AdminQuotationsView.vue'
+import AdminReportsView from '@/views/admin/AdminReportsView.vue'
 import AdminTicketsView from '@/views/admin/AdminTicketsView.vue'
+import AdminUsersView from '@/views/admin/AdminUsersView.vue'
 import AgentDashboardView from '@/views/agent/AgentDashboardView.vue'
 import AgentTicketsView from '@/views/agent/AgentTicketsView.vue'
 import AgentTicketWorkspaceView from '@/views/agent/AgentTicketWorkspaceView.vue'
@@ -110,6 +115,36 @@ const routes = [
     name: 'admin.agents',
     component: AdminAgentsView,
     meta: { requiresAuth: true, roles: ['admin'], title: 'Agent Management' },
+  },
+  {
+    path: '/admin/users',
+    name: 'admin.users',
+    component: AdminUsersView,
+    meta: { requiresAuth: true, roles: ['admin'], title: 'Users Management' },
+  },
+  {
+    path: '/admin/categories',
+    name: 'admin.categories',
+    component: AdminCategoriesView,
+    meta: { requiresAuth: true, roles: ['admin'], title: 'Categories Management' },
+  },
+  {
+    path: '/admin/departments',
+    name: 'admin.departments',
+    component: AdminDepartmentsView,
+    meta: { requiresAuth: true, roles: ['admin'], title: 'Departments Management' },
+  },
+  {
+    path: '/admin/organizations',
+    name: 'admin.organizations',
+    component: AdminOrganizationsView,
+    meta: { requiresAuth: true, roles: ['admin'], title: 'Customer Organizations Management' },
+  },
+  {
+    path: '/admin/reports',
+    name: 'admin.reports',
+    component: AdminReportsView,
+    meta: { requiresAuth: true, roles: ['admin'], title: 'Reports & Export' },
   },
   {
     path: '/admin/tickets',

@@ -11,28 +11,61 @@ const router = useRouter()
 const route = useRoute()
 const mobileMenuOpen = ref(false)
 
-const navItems = computed(() => {
+const navGroups = computed(() => {
   if (auth.role === 'admin') {
     return [
-      { label: 'Dashboard', to: '/admin/dashboard' },
-      { label: 'Agent Management', to: '/admin/agents' },
-      { label: 'All Tickets', to: '/admin/tickets' },
-      { label: 'Quotation Approvals', to: '/admin/quotations' },
-      { label: 'Payment Verification', to: '/admin/payments' },
+      {
+        title: 'Operations',
+        items: [
+          { label: 'Dashboard', to: '/admin/dashboard' },
+          { label: 'All Tickets', to: '/admin/tickets' },
+        ],
+      },
+      {
+        title: 'Finance',
+        items: [
+          { label: 'Quotation Approvals', to: '/admin/quotations' },
+          { label: 'Payment Verification', to: '/admin/payments' },
+        ],
+      },
+      {
+        title: 'Management',
+        items: [
+          { label: 'Agent Management', to: '/admin/agents' },
+          { label: 'Users', to: '/admin/users' },
+          { label: 'Categories', to: '/admin/categories' },
+          { label: 'Departments', to: '/admin/departments' },
+          { label: 'Organizations', to: '/admin/organizations' },
+        ],
+      },
+      {
+        title: 'Analytics',
+        items: [{ label: 'Reports & Export', to: '/admin/reports' }],
+      },
     ]
   }
   if (auth.role === 'agent') {
     return [
-      { label: 'Dashboard', to: '/agent/dashboard' },
-      { label: 'Assigned Tickets', to: '/agent/tickets' },
+      {
+        title: 'Workspace',
+        items: [
+          { label: 'Dashboard', to: '/agent/dashboard' },
+          { label: 'Assigned Tickets', to: '/agent/tickets' },
+        ],
+      },
     ]
   }
   if (auth.role === 'requester') {
     return [
-      { label: 'Dashboard', to: '/requester/dashboard' },
-      { label: 'Create Ticket', to: '/requester/tickets/create' },
-      { label: 'My Tickets', to: '/requester/tickets' },
-      { label: 'Service Locations', to: '/requester/locations' },
+      {
+        title: 'Support Portal',
+        items: [
+          { label: 'Dashboard', to: '/requester/dashboard' },
+          { label: 'Create Ticket', to: '/requester/tickets/create' },
+          { label: 'My Tickets', to: '/requester/tickets' },
+          { label: 'Service Locations', to: '/requester/locations' },
+        ],
+      },
     ]
   }
   return []
@@ -76,20 +109,25 @@ async function handleLogout() {
         </div>
       </div>
 
-      <nav class="flex-1 space-y-1 p-3">
-        <RouterLink
-          v-for="item in navItems"
-          :key="item.to"
-          :to="item.to"
-          class="flex items-center rounded-lg px-3 py-2 text-sm font-medium transition"
-          :class="
-            isNavActive(item.to)
-              ? 'bg-blue-50 text-[#2563EB]'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-          "
-        >
-          {{ item.label }}
-        </RouterLink>
+      <nav class="flex-1 space-y-4 overflow-y-auto p-3">
+        <div v-for="group in navGroups" :key="group.title" class="space-y-1">
+          <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            {{ group.title }}
+          </p>
+          <RouterLink
+            v-for="item in group.items"
+            :key="item.to"
+            :to="item.to"
+            class="flex items-center rounded-lg px-3 py-2 text-sm font-medium transition"
+            :class="
+              isNavActive(item.to)
+                ? 'bg-blue-50 text-[#2563EB]'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            "
+          >
+            {{ item.label }}
+          </RouterLink>
+        </div>
       </nav>
 
       <div class="border-t border-[#E2E8F0] p-4">
@@ -134,21 +172,26 @@ async function handleLogout() {
             Close
           </button>
         </div>
-        <nav class="flex-1 space-y-1 p-3">
-          <RouterLink
-            v-for="item in navItems"
-            :key="item.to"
-            :to="item.to"
-            class="block rounded-lg px-3 py-2 text-sm font-medium transition"
-            :class="
-              isNavActive(item.to)
-                ? 'bg-blue-50 text-[#2563EB]'
-                : 'text-slate-700 hover:bg-slate-100'
-            "
-            @click="mobileMenuOpen = false"
-          >
-            {{ item.label }}
-          </RouterLink>
+        <nav class="flex-1 space-y-4 overflow-y-auto p-3">
+          <div v-for="group in navGroups" :key="group.title" class="space-y-1">
+            <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              {{ group.title }}
+            </p>
+            <RouterLink
+              v-for="item in group.items"
+              :key="item.to"
+              :to="item.to"
+              class="block rounded-lg px-3 py-2 text-sm font-medium transition"
+              :class="
+                isNavActive(item.to)
+                  ? 'bg-blue-50 text-[#2563EB]'
+                  : 'text-slate-700 hover:bg-slate-100'
+              "
+              @click="mobileMenuOpen = false"
+            >
+              {{ item.label }}
+            </RouterLink>
+          </div>
         </nav>
         <div class="border-t border-[#E2E8F0] p-4">
           <button

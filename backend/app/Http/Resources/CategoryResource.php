@@ -20,6 +20,9 @@ class CategoryResource extends JsonResource
             'name' => $this->name,
             'description' => $this->description,
             'is_active' => (bool) $this->is_active,
+            'tickets_count' => $this->when(isset($this->tickets_count), fn () => (int) $this->tickets_count),
+            'agents_count' => $this->when(isset($this->agents_count), fn () => (int) $this->agents_count),
+            'created_at' => $this->created_at?->toIso8601String(),
         ];
     }
 }

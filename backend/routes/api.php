@@ -1,6 +1,12 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Admin\AdminAgentController;
+use App\Http\Controllers\Api\V1\Admin\AdminDashboardController;
+use App\Http\Controllers\Api\V1\Admin\AdminDepartmentController;
+use App\Http\Controllers\Api\V1\Admin\AdminOrganizationController;
+use App\Http\Controllers\Api\V1\Admin\AdminReportController;
+use App\Http\Controllers\Api\V1\Admin\AdminUserController;
+use App\Http\Controllers\Api\V1\AgentDashboardController;
 use App\Http\Controllers\Api\V1\AppointmentController;
 use App\Http\Controllers\Api\V1\AttachmentController;
 use App\Http\Controllers\Api\V1\AuthController;
@@ -10,6 +16,7 @@ use App\Http\Controllers\Api\V1\CommentController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\QuotationController;
+use App\Http\Controllers\Api\V1\RequesterDashboardController;
 use App\Http\Controllers\Api\V1\ServiceLocationController;
 use App\Http\Controllers\Api\V1\TicketController;
 use App\Http\Controllers\Api\V1\WorkLogController;
@@ -110,7 +117,34 @@ Route::prefix('v1')->group(function () {
                 'user_id' => $request->user()->id,
             ]));
 
+            // Phase 8: Admin Dashboard & Reports
+            Route::get('/dashboard', [AdminDashboardController::class, 'index']);
+            Route::get('/reports/export', [AdminReportController::class, 'export']);
+            Route::get('/reports', [AdminReportController::class, 'index']);
+
+            // Admin Users Management
+            Route::get('/users', [AdminUserController::class, 'index']);
+            Route::post('/users', [AdminUserController::class, 'store']);
+            Route::put('/users/{id}', [AdminUserController::class, 'update'])->whereNumber('id');
+            Route::patch('/users/{id}/status', [AdminUserController::class, 'toggleStatus'])->whereNumber('id');
+
+            // Admin Categories Management
             Route::get('/categories', [CategoryController::class, 'adminIndex']);
+            Route::post('/categories', [CategoryController::class, 'store']);
+            Route::put('/categories/{id}', [CategoryController::class, 'update'])->whereNumber('id');
+            Route::patch('/categories/{id}/status', [CategoryController::class, 'toggleStatus'])->whereNumber('id');
+
+            // Admin Departments Management
+            Route::get('/departments', [AdminDepartmentController::class, 'index']);
+            Route::post('/departments', [AdminDepartmentController::class, 'store']);
+            Route::put('/departments/{id}', [AdminDepartmentController::class, 'update'])->whereNumber('id');
+            Route::patch('/departments/{id}/status', [AdminDepartmentController::class, 'toggleStatus'])->whereNumber('id');
+
+            // Admin Customer Organizations Management
+            Route::get('/organizations', [AdminOrganizationController::class, 'index']);
+            Route::post('/organizations', [AdminOrganizationController::class, 'store']);
+            Route::put('/organizations/{id}', [AdminOrganizationController::class, 'update'])->whereNumber('id');
+            Route::patch('/organizations/{id}/status', [AdminOrganizationController::class, 'toggleStatus'])->whereNumber('id');
 
             Route::get('/agents/matching', [AdminAgentController::class, 'matching']);
             Route::get('/agents', [AdminAgentController::class, 'index']);
@@ -135,6 +169,7 @@ Route::prefix('v1')->group(function () {
                 'scope' => 'agent',
                 'user_id' => $request->user()->id,
             ]));
+            Route::get('/dashboard', [AgentDashboardController::class, 'index']);
             Route::get('/appointments/today', [AppointmentController::class, 'todayForAgent']);
         });
 
@@ -144,6 +179,7 @@ Route::prefix('v1')->group(function () {
                 'scope' => 'requester',
                 'user_id' => $request->user()->id,
             ]));
+            Route::get('/dashboard', [RequesterDashboardController::class, 'index']);
         });
     });
 });
