@@ -3,13 +3,17 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import AppShell from '@/components/AppShell.vue'
 import AppointmentStatusBadge from '@/components/AppointmentStatusBadge.vue'
+import PaymentStatusBadge from '@/components/PaymentStatusBadge.vue'
 import PriorityBadge from '@/components/PriorityBadge.vue'
+import QuotationStatusBadge from '@/components/QuotationStatusBadge.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import { useQuotationPaymentStore } from '@/stores/quotationsPayments'
 import { useTicketStore } from '@/stores/tickets'
 import { useToastStore } from '@/stores/toast'
 
 const route = useRoute()
 const ticketStore = useTicketStore()
+const qpStore = useQuotationPaymentStore()
 const toast = useToastStore()
 
 const ticketId = computed(() => Number(route.params.id))
@@ -18,11 +22,26 @@ const errorMessage = ref('')
 const editing = ref(false)
 const savingEdit = ref(false)
 
-// Optional appointment note modal when rescheduling/cancelling
+// Appointment action modal
 const actionAppt = ref(null)
 const actionStatus = ref('')
 const actionNotes = ref('')
 const updatingAppt = ref(false)
+
+// Quotation response
+const respondingQuotation = ref(false)
+
+// Payment submission
+const submittingPayment = ref(false)
+const paymentError = ref('')
+const isDragging = ref(false)
+const proofFile = ref(null)
+const paymentForm = reactive({
+  payment_method: 'telebirr',
+  transaction_reference: '',
+})
+
+const closingTicket = ref(false)
 
 const editForm = reactive({
   title: '',
@@ -34,6 +53,12 @@ const editForm = reactive({
 })
 
 const ticket = computed(() => ticketStore.currentTicket)
+const visibleQuotation = computed(() => qpStore.ticketQuotations[0] || null)
+const approvedQuotation = computed(
+  () => qpStore.ticketQuotations.find((q) => q.status === 'approved') || null
+)
+const latestPayment = computed(() => qpStore.ticketPayments[0] || null)
+const latestTransaction = computed(() => latestPayment.value?.transactions?.[0] || null)
 
 async function loadDetails() {
   loading.value = true
@@ -49,7 +74,11 @@ async function loadDetails() {
       preferred_support_method: t.preferred_support_method || 'no_preference',
       description: t.description,
     })
-    await ticketStore.fetchAppointments(ticketId.value)
+    await Promise.all([
+      ticketStore.fetchAppointments(ticketId.value),
+      qpStore.fetchTicketQuotations(ticketId.value),
+      qpStore.fetchTicketPayments(ticketId.value),
+    ])
   } catch (err) {
     errorMessage.value = err.response?.data?.message || 'Unable to load ticket details.'
   } finally {
@@ -73,6 +102,84 @@ async function saveEdit() {
     toast.show(err.response?.data?.message || 'Failed to update ticket.', 'error')
   } finally {
     savingEdit.value = false
+  }
+}
+
+async function respondToQuotation(action) {
+  if (!visibleQuotation.value) return
+  respondingQuotation.value = true
+  try {
+    await qpStore.customerRespondQuotation(visibleQuotation.value.id, ticketId.value, { action })
+    await ticketStore.fetchTicket(ticketId.value)
+    toast.show(
+      action === 'approve'
+        ? 'Quotation approved. Please submit payment below.'
+        : 'Quotation rejected.'
+    )
+  } catch (err) {
+    toast.show(err.response?.data?.message || 'Unable to respond to quotation.', 'error')
+  } finally {
+    respondingQuotation.value = false
+  }
+}
+
+function handleFileSelect(event) {
+  const file = event.target.files?.[0]
+  if (file) {
+    proofFile.value = file
+  }
+}
+
+function handleFileDrop(event) {
+  isDragging.value = false
+  const file = event.dataTransfer?.files?.[0]
+  if (file) {
+    proofFile.value = file
+  }
+}
+
+async function submitPaymentProof() {
+  submittingPayment.value = true
+  paymentError.value = ''
+
+  try {
+    const fd = new FormData()
+    fd.append('payment_method', paymentForm.payment_method)
+    if (paymentForm.transaction_reference) {
+      fd.append('transaction_reference', paymentForm.transaction_reference)
+    }
+    if (proofFile.value) {
+      fd.append('proof_file', proofFile.value)
+    }
+
+    await qpStore.submitPayment(ticketId.value, fd)
+    await ticketStore.fetchTicket(ticketId.value)
+    paymentForm.transaction_reference = ''
+    proofFile.value = null
+    toast.show('Payment proof submitted for admin verification.')
+  } catch (err) {
+    const errors = err.response?.data?.errors
+    const firstFieldError = errors ? Object.values(errors).flat()[0] : null
+    paymentError.value =
+      firstFieldError || err.response?.data?.message || 'Unable to submit payment proof.'
+  } finally {
+    submittingPayment.value = false
+  }
+}
+
+function printReceipt() {
+  window.print()
+}
+
+async function confirmCloseTicket() {
+  closingTicket.value = true
+  try {
+    await ticketStore.closeTicket(ticketId.value)
+    toast.show('Ticket confirmed and closed.')
+  } catch (err) {
+    toast.show(err.response?.data?.message || 'Unable to close ticket.', 'error')
+  } finally {
+    closingTicket.value = false
   }
 }
 
@@ -117,6 +224,13 @@ async function submitNoteAction() {
   }
 }
 
+function formatMoney(amount) {
+  return `${Number(amount || 0).toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} ETB`
+}
+
 function formatDateTime(iso) {
   if (!iso) return '—'
   return new Date(iso).toLocaleString()
@@ -134,14 +248,26 @@ function formatDateTime(iso) {
           ← Back to My Tickets
         </RouterLink>
 
-        <button
-          v-if="ticket && ticket.status === 'open' && !editing"
-          type="button"
-          class="rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-          @click="editing = true"
-        >
-          Edit Open Ticket
-        </button>
+        <div class="flex items-center gap-2">
+          <button
+            v-if="ticket && ticket.status === 'resolved'"
+            type="button"
+            :disabled="closingTicket"
+            class="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+            @click="confirmCloseTicket"
+          >
+            {{ closingTicket ? 'Closing...' : 'Confirm Fix & Close Ticket' }}
+          </button>
+
+          <button
+            v-if="ticket && ticket.status === 'open' && !editing"
+            type="button"
+            class="rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            @click="editing = true"
+          >
+            Edit Open Ticket
+          </button>
+        </div>
       </div>
 
       <div
@@ -168,6 +294,7 @@ function formatDateTime(iso) {
               </span>
               <StatusBadge :status="ticket.status" />
               <PriorityBadge :priority="ticket.priority" />
+              <PaymentStatusBadge :status="ticket.payment_status" />
               <span class="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-[#2563EB]">
                 {{ ticket.category?.name }}
               </span>
@@ -241,6 +368,270 @@ function formatDateTime(iso) {
                 {{ ticket.description }}
               </p>
             </template>
+          </div>
+
+          <!-- Quotation Card (Admin-approved & visible quotations only) -->
+          <div
+            v-if="visibleQuotation"
+            class="rounded-xl border border-[#E2E8F0] bg-white p-6"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Service Quotation</h3>
+                <p class="font-mono text-xs text-slate-500">
+                  Valid Until: {{ visibleQuotation.valid_until || '—' }}
+                </p>
+              </div>
+              <QuotationStatusBadge :status="visibleQuotation.status" />
+            </div>
+
+            <div class="mt-4 overflow-x-auto rounded-lg border border-[#E2E8F0]">
+              <table class="min-w-full divide-y divide-[#E2E8F0] text-xs">
+                <thead class="bg-slate-50 text-slate-500">
+                  <tr>
+                    <th class="px-3.5 py-2 text-left font-medium">Description</th>
+                    <th class="px-3.5 py-2 text-right font-medium">Qty</th>
+                    <th class="px-3.5 py-2 text-right font-medium">Unit Price</th>
+                    <th class="px-3.5 py-2 text-right font-medium">Total</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#E2E8F0]">
+                  <tr v-for="item in visibleQuotation.items" :key="item.id">
+                    <td class="px-3.5 py-2.5 font-medium text-slate-900">{{ item.description }}</td>
+                    <td class="px-3.5 py-2.5 text-right font-mono">{{ item.quantity }}</td>
+                    <td class="px-3.5 py-2.5 text-right font-mono">
+                      {{ formatMoney(item.unit_price) }}
+                    </td>
+                    <td class="px-3.5 py-2.5 text-right font-mono font-semibold text-slate-900">
+                      {{ formatMoney(item.total_price) }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="mt-4 flex flex-col items-end gap-1 text-xs">
+              <p class="text-slate-600">
+                Subtotal:
+                <span class="font-mono font-semibold text-slate-900">
+                  {{ formatMoney(visibleQuotation.subtotal) }}
+                </span>
+              </p>
+              <p class="text-slate-600">
+                Discount:
+                <span class="font-mono font-semibold text-slate-900">
+                  -{{ formatMoney(visibleQuotation.discount) }}
+                </span>
+              </p>
+              <p class="text-sm font-bold text-slate-900">
+                Grand Total:
+                <span class="font-mono text-[#2563EB]">
+                  {{ formatMoney(visibleQuotation.total_amount) }}
+                </span>
+              </p>
+            </div>
+
+            <div
+              v-if="visibleQuotation.status === 'pending_customer'"
+              class="mt-5 flex flex-wrap justify-end gap-2.5 border-t border-[#E2E8F0] pt-4"
+            >
+              <button
+                type="button"
+                :disabled="respondingQuotation"
+                class="rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                @click="respondToQuotation('reject')"
+              >
+                Reject
+              </button>
+              <button
+                type="button"
+                :disabled="respondingQuotation"
+                class="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                @click="respondToQuotation('approve')"
+              >
+                Approve Quotation
+              </button>
+            </div>
+          </div>
+
+          <!-- Payment Submission Card -->
+          <div
+            v-if="
+              approvedQuotation &&
+              (!latestPayment || ['unpaid', 'rejected'].includes(latestPayment.payment_status))
+            "
+            class="rounded-xl border border-[#E2E8F0] bg-white p-6"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-slate-900">Submit Upfront Payment</h3>
+              <span class="font-mono text-sm font-bold text-[#2563EB]">
+                Due: {{ formatMoney(latestPayment?.total_amount ?? approvedQuotation.total_amount) }}
+              </span>
+            </div>
+
+            <div
+              v-if="latestPayment?.payment_status === 'rejected'"
+              class="mt-3 rounded-lg border border-red-200 bg-red-50 p-3.5 text-xs text-red-800"
+            >
+              <p class="font-semibold">Previous payment proof was rejected.</p>
+              <p v-if="latestTransaction?.notes" class="mt-1">
+                Reason: {{ latestTransaction.notes }}
+              </p>
+              <p class="mt-1">Please submit a valid transaction reference and proof file below.</p>
+            </div>
+
+            <div
+              v-if="paymentError"
+              class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700"
+            >
+              {{ paymentError }}
+            </div>
+
+            <form class="mt-4 space-y-4" @submit.prevent="submitPaymentProof">
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label class="block text-xs font-medium text-slate-700">Payment Method *</label>
+                  <select
+                    v-model="paymentForm.payment_method"
+                    class="mt-1 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="telebirr">Telebirr</option>
+                    <option value="bank_transfer">Bank Transfer</option>
+                    <option value="cash">Cash</option>
+                    <option value="online">Online</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-medium text-slate-700">
+                    Transaction Reference
+                    {{ paymentForm.payment_method === 'cash' ? '(Optional for Cash)' : '*' }}
+                  </label>
+                  <input
+                    v-model="paymentForm.transaction_reference"
+                    type="text"
+                    :required="paymentForm.payment_method !== 'cash'"
+                    placeholder="e.g., TB-2026-884422"
+                    class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 font-mono text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-medium text-slate-700">
+                  Proof of Payment (JPG, PNG, PDF — max 5MB)
+                  {{
+                    ['bank_transfer', 'telebirr'].includes(paymentForm.payment_method)
+                      ? '*'
+                      : '(Optional)'
+                  }}
+                </label>
+
+                <label
+                  class="mt-1.5 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-5 text-center transition"
+                  :class="
+                    isDragging
+                      ? 'border-[#2563EB] bg-blue-50'
+                      : 'border-[#E2E8F0] bg-slate-50 hover:bg-slate-100/70'
+                  "
+                  @dragover.prevent="isDragging = true"
+                  @dragleave.prevent="isDragging = false"
+                  @drop.prevent="handleFileDrop"
+                >
+                  <input
+                    type="file"
+                    accept=".jpg,.jpeg,.png,.pdf"
+                    class="sr-only"
+                    @change="handleFileSelect"
+                  />
+                  <p class="text-xs font-semibold text-slate-700">
+                    {{
+                      proofFile
+                        ? `Selected: ${proofFile.name}`
+                        : 'Drag & drop receipt here, or click to browse'
+                    }}
+                  </p>
+                  <p class="mt-1 text-[11px] text-slate-500">JPG, PNG, or PDF up to 5MB</p>
+                </label>
+              </div>
+
+              <div class="flex justify-end">
+                <button
+                  type="submit"
+                  :disabled="submittingPayment"
+                  class="rounded-lg bg-[#2563EB] px-5 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                >
+                  {{ submittingPayment ? 'Submitting...' : 'Submit Payment Proof' }}
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Pending Verification Banner -->
+          <div
+            v-else-if="latestPayment?.payment_status === 'pending_verification'"
+            class="rounded-xl border border-amber-200 bg-amber-50 p-5"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-amber-900">
+                Payment Proof Submitted — Awaiting Admin Verification
+              </h3>
+              <PaymentStatusBadge status="pending_verification" />
+            </div>
+            <p class="mt-1.5 text-xs text-amber-800">
+              Method: <strong class="uppercase">{{ latestPayment.payment_method }}</strong> · Ref:
+              <span class="font-mono">{{ latestPayment.transaction_reference || 'N/A' }}</span> ·
+              Amount: <span class="font-mono font-semibold">{{ formatMoney(latestPayment.total_amount) }}</span>
+            </p>
+          </div>
+
+          <!-- Paid Receipt Card -->
+          <div
+            v-else-if="latestPayment?.payment_status === 'paid'"
+            class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-6"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p class="font-mono text-xs font-bold uppercase text-emerald-700">
+                  Official Receipt
+                </p>
+                <h3 class="mt-0.5 text-base font-bold text-emerald-950">
+                  Payment Confirmed &amp; Verified
+                </h3>
+              </div>
+              <button
+                type="button"
+                class="rounded-lg border border-emerald-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-50"
+                @click="printReceipt"
+              >
+                Print Receipt
+              </button>
+            </div>
+
+            <div class="mt-4 grid gap-3 rounded-lg border border-emerald-200 bg-white p-4 text-xs sm:grid-cols-2">
+              <div>
+                <p class="text-slate-500">Total Paid</p>
+                <p class="font-mono text-sm font-bold text-slate-900">
+                  {{ formatMoney(latestPayment.total_amount) }}
+                </p>
+              </div>
+              <div>
+                <p class="text-slate-500">Payment Method</p>
+                <p class="font-semibold capitalize text-slate-900">
+                  {{ String(latestPayment.payment_method || '').replace('_', ' ') }}
+                </p>
+              </div>
+              <div>
+                <p class="text-slate-500">Transaction Reference</p>
+                <p class="font-mono font-medium text-slate-900">
+                  {{ latestPayment.transaction_reference || 'Cash Payment' }}
+                </p>
+              </div>
+              <div>
+                <p class="text-slate-500">Paid Date</p>
+                <p class="font-mono text-slate-900">{{ formatDateTime(latestPayment.paid_at) }}</p>
+              </div>
+            </div>
           </div>
 
           <!-- Physical Visit Appointments -->

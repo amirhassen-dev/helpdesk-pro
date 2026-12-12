@@ -133,6 +133,22 @@ export const useTicketStore = defineStore('tickets', () => {
     return todayAppointments.value
   }
 
+  async function resolveTicket(ticketId, payload) {
+    const { data } = await api.post(`/tickets/${ticketId}/resolve`, payload)
+    if (data.data) {
+      currentTicket.value = data.data
+    }
+    return data
+  }
+
+  async function closeTicket(ticketId) {
+    const { data } = await api.post(`/tickets/${ticketId}/close`)
+    if (data.data) {
+      currentTicket.value = data.data
+    }
+    return data
+  }
+
   return {
     tickets,
     meta,
@@ -158,5 +174,7 @@ export const useTicketStore = defineStore('tickets', () => {
     updateAppointment,
     updateAppointmentStatus,
     fetchTodayAppointments,
+    resolveTicket,
+    closeTicket,
   }
 })

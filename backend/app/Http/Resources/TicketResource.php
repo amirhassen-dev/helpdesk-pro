@@ -34,6 +34,8 @@ class TicketResource extends JsonResource
             'contact_phone' => $this->contact_phone,
             'root_cause' => $this->root_cause,
             'resolution_notes' => $this->resolution_notes,
+            'is_payment_unlocked' => $this->isPaymentUnlocked(),
+            'payment_status' => $this->resolvedPaymentStatus(),
             'resolved_at' => $this->resolved_at?->toIso8601String(),
             'closed_at' => $this->closed_at?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),

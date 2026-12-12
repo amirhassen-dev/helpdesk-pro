@@ -165,7 +165,7 @@ class SampleWorkflowSeeder extends Seeder
                 'subtotal' => 4500.00,
                 'discount' => 500.00,
                 'total_amount' => 4000.00,
-                'status' => 'customer_accepted',
+                'status' => 'approved',
                 'admin_notes' => 'Approved standard corporate rate with 500 ETB loyalty discount.',
                 'valid_until' => now()->addDays(7)->toDateString(),
             ]);

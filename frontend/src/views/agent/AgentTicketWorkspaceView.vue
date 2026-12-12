@@ -3,13 +3,17 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import AppShell from '@/components/AppShell.vue'
 import AppointmentStatusBadge from '@/components/AppointmentStatusBadge.vue'
+import PaymentStatusBadge from '@/components/PaymentStatusBadge.vue'
 import PriorityBadge from '@/components/PriorityBadge.vue'
+import QuotationStatusBadge from '@/components/QuotationStatusBadge.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import { useQuotationPaymentStore } from '@/stores/quotationsPayments'
 import { useTicketStore } from '@/stores/tickets'
 import { useToastStore } from '@/stores/toast'
 
 const route = useRoute()
 const ticketStore = useTicketStore()
+const qpStore = useQuotationPaymentStore()
 const toast = useToastStore()
 
 const ticketId = computed(() => Number(route.params.id))
@@ -56,8 +60,44 @@ const editApptForm = reactive({
   notes: '',
 })
 
+// Quotation builder
+const showQuotationForm = ref(false)
+const savingQuotation = ref(false)
+const quotationError = ref('')
+const defaultValidUntil = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0]
+const quotationForm = reactive({
+  discount: 0,
+  valid_until: defaultValidUntil,
+  items: [{ item_type: 'service', description: '', quantity: 1, unit_price: 0 }],
+})
+
+// Resolution box
+const resolving = ref(false)
+const resolveError = ref('')
+const resolveForm = reactive({
+  root_cause: '',
+  resolution_notes: '',
+})
+
 const todayStr = new Date().toISOString().split('T')[0]
 const ticket = computed(() => ticketStore.currentTicket)
+const latestQuotation = computed(() => qpStore.ticketQuotations[0] || null)
+
+const quotationSubtotal = computed(() =>
+  quotationForm.items.reduce(
+    (sum, item) => sum + Number(item.quantity || 0) * Number(item.unit_price || 0),
+    0
+  )
+)
+
+const quotationGrandTotal = computed(() =>
+  Math.max(0, quotationSubtotal.value - Number(quotationForm.discount || 0))
+)
+
+const canCreateNewQuotation = computed(() => {
+  if (!latestQuotation.value) return true
+  return ['rejected', 'expired'].includes(latestQuotation.value.status)
+})
 
 async function loadWorkspace() {
   loading.value = true
@@ -66,6 +106,8 @@ async function loadWorkspace() {
     const t = await ticketStore.fetchTicket(ticketId.value)
     diagnosisForm.support_method = t.support_method || 'remote'
     diagnosisForm.support_method_reason = t.support_method_reason || ''
+    resolveForm.root_cause = t.root_cause || ''
+    resolveForm.resolution_notes = t.resolution_notes || ''
     appointmentForm.appointment_date = todayStr
     if (t.service_location_id) {
       appointmentForm.service_location_id = t.service_location_id
@@ -75,7 +117,11 @@ async function loadWorkspace() {
       ticketStore.fetchCallLogs(ticketId.value),
       ticketStore.fetchAppointments(ticketId.value),
       ticketStore.fetchRequesterLocations(ticketId.value),
+      qpStore.fetchTicketQuotations(ticketId.value),
+      qpStore.fetchTicketPayments(ticketId.value),
     ])
+
+    showQuotationForm.value = !qpStore.ticketQuotations.length
 
     if (!appointmentForm.service_location_id && ticketStore.requesterLocations.length) {
       appointmentForm.service_location_id = ticketStore.requesterLocations[0].id
@@ -198,6 +244,70 @@ async function changeAppointmentStatus(appt, status) {
   }
 }
 
+function addQuotationItem() {
+  quotationForm.items.push({ item_type: 'service', description: '', quantity: 1, unit_price: 0 })
+}
+
+function removeQuotationItem(index) {
+  if (quotationForm.items.length > 1) {
+    quotationForm.items.splice(index, 1)
+  }
+}
+
+function startRevisedQuotation() {
+  quotationForm.discount = 0
+  quotationForm.valid_until = defaultValidUntil
+  quotationForm.items = [{ item_type: 'service', description: '', quantity: 1, unit_price: 0 }]
+  quotationError.value = ''
+  showQuotationForm.value = true
+}
+
+async function submitQuotation() {
+  savingQuotation.value = true
+  quotationError.value = ''
+  try {
+    await qpStore.createQuotation(ticketId.value, {
+      discount: Number(quotationForm.discount || 0),
+      valid_until: quotationForm.valid_until,
+      items: quotationForm.items.map((item) => ({
+        item_type: item.item_type,
+        description: item.description,
+        quantity: Number(item.quantity),
+        unit_price: Number(item.unit_price),
+      })),
+    })
+    toast.show('Quotation submitted for admin approval.')
+    showQuotationForm.value = false
+  } catch (err) {
+    const errors = err.response?.data?.errors
+    const firstFieldError = errors ? Object.values(errors).flat()[0] : null
+    quotationError.value =
+      firstFieldError || err.response?.data?.message || 'Unable to submit quotation.'
+  } finally {
+    savingQuotation.value = false
+  }
+}
+
+async function submitResolution() {
+  resolving.value = true
+  resolveError.value = ''
+  try {
+    await ticketStore.resolveTicket(ticketId.value, { ...resolveForm })
+    toast.show('Ticket marked as resolved.')
+  } catch (err) {
+    resolveError.value = err.response?.data?.message || 'Unable to resolve ticket.'
+  } finally {
+    resolving.value = false
+  }
+}
+
+function formatMoney(amount) {
+  return `${Number(amount || 0).toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} ETB`
+}
+
 function formatDateTime(iso) {
   if (!iso) return '—'
   return new Date(iso).toLocaleString()
@@ -255,6 +365,7 @@ function formatLocationLabel(loc) {
               </span>
               <StatusBadge :status="ticket.status" />
               <PriorityBadge :priority="ticket.priority" />
+              <PaymentStatusBadge :status="ticket.payment_status" />
               <span
                 class="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-[#2563EB]"
               >
@@ -267,7 +378,7 @@ function formatLocationLabel(loc) {
 
           <!-- Tab Navigation -->
           <div class="rounded-xl border border-[#E2E8F0] bg-white">
-            <div class="flex border-b border-[#E2E8F0] px-4">
+            <div class="flex flex-wrap border-b border-[#E2E8F0] px-4">
               <button
                 type="button"
                 class="border-b-2 px-4 py-3 text-sm font-semibold transition"
@@ -295,6 +406,23 @@ function formatLocationLabel(loc) {
                   class="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700"
                 >
                   {{ ticketStore.callLogs.length }}
+                </span>
+              </button>
+              <button
+                type="button"
+                class="flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition"
+                :class="
+                  activeTab === 'quotations'
+                    ? 'border-[#2563EB] text-[#2563EB]'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                "
+                @click="activeTab = 'quotations'"
+              >
+                Quotation Builder
+                <span
+                  class="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700"
+                >
+                  {{ qpStore.ticketQuotations.length }}
                 </span>
               </button>
               <button
@@ -427,6 +555,249 @@ function formatLocationLabel(loc) {
               </ul>
             </div>
 
+            <!-- Quotation Builder Tab -->
+            <div v-else-if="activeTab === 'quotations'" class="space-y-6 p-6">
+              <div
+                v-if="ticket.ticket_scope === 'internal'"
+                class="rounded-lg border border-blue-200 bg-blue-50/60 p-4 text-xs text-slate-700"
+              >
+                This is an <span class="font-semibold">Internal Employee</span> ticket — quotations
+                and upfront payment are typically not required.
+              </div>
+
+              <!-- Existing Quotations Summary -->
+              <div v-if="qpStore.ticketQuotations.length" class="space-y-4">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-semibold text-slate-900">Submitted Quotations</h3>
+                  <button
+                    v-if="canCreateNewQuotation && !showQuotationForm"
+                    type="button"
+                    class="rounded-lg bg-[#2563EB] px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                    @click="startRevisedQuotation"
+                  >
+                    + Create Revised Quotation
+                  </button>
+                </div>
+
+                <div
+                  v-for="q in qpStore.ticketQuotations"
+                  :key="q.id"
+                  class="rounded-xl border border-[#E2E8F0] p-4"
+                >
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <span class="font-mono text-xs font-bold text-slate-900">
+                        Quotation #{{ q.id }}
+                      </span>
+                      <QuotationStatusBadge :status="q.status" />
+                    </div>
+                    <span class="font-mono text-xs text-slate-500">
+                      Valid until: {{ q.valid_until || '—' }}
+                    </span>
+                  </div>
+
+                  <div class="mt-3 overflow-x-auto">
+                    <table class="min-w-full divide-y divide-[#E2E8F0] text-xs">
+                      <thead class="text-slate-500">
+                        <tr>
+                          <th class="py-1.5 text-left font-medium">Type</th>
+                          <th class="py-1.5 text-left font-medium">Description</th>
+                          <th class="py-1.5 text-right font-medium">Qty</th>
+                          <th class="py-1.5 text-right font-medium">Unit Price</th>
+                          <th class="py-1.5 text-right font-medium">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-slate-100">
+                        <tr v-for="item in q.items" :key="item.id">
+                          <td class="py-2 capitalize text-slate-600">{{ item.item_type }}</td>
+                          <td class="py-2 font-medium text-slate-900">{{ item.description }}</td>
+                          <td class="py-2 text-right font-mono">{{ item.quantity }}</td>
+                          <td class="py-2 text-right font-mono">
+                            {{ formatMoney(item.unit_price) }}
+                          </td>
+                          <td class="py-2 text-right font-mono font-semibold text-slate-900">
+                            {{ formatMoney(item.total_price) }}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div
+                    class="mt-3 flex flex-wrap items-center justify-end gap-4 border-t border-[#E2E8F0] pt-3 text-xs"
+                  >
+                    <span class="text-slate-600">
+                      Subtotal: <strong class="font-mono">{{ formatMoney(q.subtotal) }}</strong>
+                    </span>
+                    <span class="text-slate-600">
+                      Discount: <strong class="font-mono">-{{ formatMoney(q.discount) }}</strong>
+                    </span>
+                    <span class="text-sm font-bold text-slate-900">
+                      Grand Total:
+                      <span class="font-mono text-[#2563EB]">{{ formatMoney(q.total_amount) }}</span>
+                    </span>
+                  </div>
+
+                  <p v-if="q.admin_notes" class="mt-2 rounded bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                    <strong>Admin Note:</strong> {{ q.admin_notes }}
+                  </p>
+                  <p v-if="q.customer_notes" class="mt-2 rounded bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                    <strong>Customer Note:</strong> {{ q.customer_notes }}
+                  </p>
+                </div>
+              </div>
+
+              <!-- Dynamic Quotation Builder Form -->
+              <form
+                v-if="showQuotationForm"
+                class="space-y-4 rounded-xl border border-[#E2E8F0] bg-slate-50/70 p-5"
+                @submit.prevent="submitQuotation"
+              >
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-bold text-slate-900">New Itemized Quotation</h3>
+                  <button
+                    type="button"
+                    class="rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-semibold text-[#2563EB] hover:bg-blue-50"
+                    @click="addQuotationItem"
+                  >
+                    + Add Line Item
+                  </button>
+                </div>
+
+                <div
+                  v-if="quotationError"
+                  class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+                >
+                  {{ quotationError }}
+                </div>
+
+                <div class="space-y-2.5">
+                  <div
+                    v-for="(item, idx) in quotationForm.items"
+                    :key="idx"
+                    class="grid gap-2.5 rounded-lg border border-[#E2E8F0] bg-white p-3 sm:grid-cols-12"
+                  >
+                    <div class="sm:col-span-2">
+                      <label class="block text-[11px] font-medium text-slate-600">Type</label>
+                      <select
+                        v-model="item.item_type"
+                        class="mt-1 w-full rounded-lg border border-[#E2E8F0] bg-white px-2 py-1.5 text-xs"
+                      >
+                        <option value="service">Service</option>
+                        <option value="labor">Labor</option>
+                        <option value="transport">Transport</option>
+                        <option value="parts">Parts</option>
+                        <option value="other">Other</option>
+                      </select>
+                    </div>
+
+                    <div class="sm:col-span-4">
+                      <label class="block text-[11px] font-medium text-slate-600">
+                        Description *
+                      </label>
+                      <input
+                        v-model="item.description"
+                        type="text"
+                        required
+                        placeholder="e.g., Diagnostic & Labor"
+                        class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+
+                    <div class="sm:col-span-2">
+                      <label class="block text-[11px] font-medium text-slate-600">Qty *</label>
+                      <input
+                        v-model.number="item.quantity"
+                        type="number"
+                        min="1"
+                        step="0.01"
+                        required
+                        class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-2.5 py-1.5 font-mono text-xs"
+                      />
+                    </div>
+
+                    <div class="sm:col-span-2">
+                      <label class="block text-[11px] font-medium text-slate-600">
+                        Unit Price (ETB) *
+                      </label>
+                      <input
+                        v-model.number="item.unit_price"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        required
+                        class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-2.5 py-1.5 font-mono text-xs"
+                      />
+                    </div>
+
+                    <div class="flex items-end justify-between gap-2 sm:col-span-2">
+                      <div>
+                        <p class="text-[11px] font-medium text-slate-500">Line Total</p>
+                        <p class="mt-1 font-mono text-xs font-bold text-slate-900">
+                          {{ formatMoney(Number(item.quantity || 0) * Number(item.unit_price || 0)) }}
+                        </p>
+                      </div>
+                      <button
+                        v-if="quotationForm.items.length > 1"
+                        type="button"
+                        class="rounded px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
+                        @click="removeQuotationItem(idx)"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label class="block text-xs font-medium text-slate-700">Discount (ETB)</label>
+                    <input
+                      v-model.number="quotationForm.discount"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      class="mt-1 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 font-mono text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-slate-700">Valid Until *</label>
+                    <input
+                      v-model="quotationForm.valid_until"
+                      type="date"
+                      :min="todayStr"
+                      required
+                      class="mt-1 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div
+                  class="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[#E2E8F0] bg-white p-4"
+                >
+                  <div class="space-y-0.5 text-xs">
+                    <p class="text-slate-600">
+                      Subtotal: <span class="font-mono font-semibold">{{ formatMoney(quotationSubtotal) }}</span>
+                    </p>
+                    <p class="text-sm font-bold text-slate-900">
+                      Grand Total:
+                      <span class="font-mono text-[#2563EB]">
+                        {{ formatMoney(quotationGrandTotal) }}
+                      </span>
+                    </p>
+                  </div>
+
+                  <button
+                    type="submit"
+                    :disabled="savingQuotation"
+                    class="rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
+                  >
+                    {{ savingQuotation ? 'Submitting...' : 'Submit for Admin Approval' }}
+                  </button>
+                </div>
+              </form>
+            </div>
+
             <!-- Appointments Tab -->
             <div v-else class="space-y-4 p-6">
               <h3 class="text-sm font-semibold text-slate-900">Scheduled Onsite Visits</h3>
@@ -497,6 +868,52 @@ function formatLocationLabel(loc) {
         <!-- 35% Right Sticky Action Panel -->
         <aside class="space-y-5 lg:col-span-4">
           <div class="space-y-5 lg:sticky lg:top-22">
+            <!-- Payment Gate Banner (Top of Sticky Panel) -->
+            <div
+              v-if="ticket.ticket_scope === 'internal'"
+              class="rounded-xl border border-blue-200 bg-blue-50/70 p-4"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-xs font-bold uppercase tracking-wider text-[#2563EB]">
+                  Payment Gate
+                </p>
+                <PaymentStatusBadge status="not_required" />
+              </div>
+              <p class="mt-1.5 text-xs font-medium text-slate-800">
+                Internal Ticket — No Payment Required
+              </p>
+            </div>
+
+            <div
+              v-else-if="!ticket.is_payment_unlocked"
+              class="rounded-xl border border-amber-300 bg-amber-50 p-4"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-xs font-bold uppercase tracking-wider text-amber-900">
+                  Payment Gate Locked
+                </p>
+                <PaymentStatusBadge :status="ticket.payment_status" />
+              </div>
+              <p class="mt-1.5 text-xs font-medium text-amber-900">
+                Payment Required — Work Locked Until Admin Verifies Payment
+              </p>
+            </div>
+
+            <div
+              v-else
+              class="rounded-xl border border-emerald-200 bg-emerald-50 p-4"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-xs font-bold uppercase tracking-wider text-emerald-800">
+                  Payment Gate Unlocked
+                </p>
+                <PaymentStatusBadge :status="ticket.payment_status" />
+              </div>
+              <p class="mt-1.5 text-xs font-medium text-emerald-900">
+                Payment Verified — Ready for Execution &amp; Resolution
+              </p>
+            </div>
+
             <!-- Customer Info Card -->
             <div class="rounded-xl border border-[#E2E8F0] bg-white p-5">
               <div class="flex items-center justify-between">
@@ -712,6 +1129,60 @@ function formatLocationLabel(loc) {
                   {{ savingAppointment ? 'Scheduling...' : 'Schedule Appointment' }}
                 </button>
               </template>
+            </form>
+
+            <!-- Resolution Box (Gated by Payment Verification) -->
+            <form
+              class="space-y-3.5 rounded-xl border border-[#E2E8F0] bg-white p-5"
+              @submit.prevent="submitResolution"
+            >
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Resolution Box
+                </h3>
+                <span
+                  v-if="!ticket.is_payment_unlocked"
+                  class="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800"
+                >
+                  Locked
+                </span>
+              </div>
+
+              <div
+                v-if="resolveError"
+                class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+              >
+                {{ resolveError }}
+              </div>
+
+              <fieldset :disabled="!ticket.is_payment_unlocked || resolving" class="space-y-3 disabled:opacity-55">
+                <div>
+                  <label class="block text-xs font-medium text-slate-700">Root Cause *</label>
+                  <input
+                    v-model="resolveForm.root_cause"
+                    type="text"
+                    required
+                    placeholder="Root cause identified..."
+                    class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-700">Resolution Notes *</label>
+                  <textarea
+                    v-model="resolveForm.resolution_notes"
+                    rows="3"
+                    required
+                    placeholder="Steps performed to fix the issue..."
+                    class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  class="w-full rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+                >
+                  {{ resolving ? 'Resolving...' : 'Mark Ticket Resolved' }}
+                </button>
+              </fieldset>
             </form>
           </div>
         </aside>

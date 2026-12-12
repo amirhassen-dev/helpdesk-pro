@@ -14,6 +14,8 @@ const navItems = computed(() => {
       { label: 'Dashboard', to: '/admin/dashboard' },
       { label: 'Agent Management', to: '/admin/agents' },
       { label: 'All Tickets', to: '/admin/tickets' },
+      { label: 'Quotation Approvals', to: '/admin/quotations' },
+      { label: 'Payment Verification', to: '/admin/payments' },
     ]
   }
   if (auth.role === 'agent') {

@@ -5,6 +5,8 @@ use App\Http\Controllers\Api\V1\AppointmentController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CallLogController;
 use App\Http\Controllers\Api\V1\CategoryController;
+use App\Http\Controllers\Api\V1\PaymentController;
+use App\Http\Controllers\Api\V1\QuotationController;
 use App\Http\Controllers\Api\V1\ServiceLocationController;
 use App\Http\Controllers\Api\V1\TicketController;
 use Illuminate\Http\Request;
@@ -41,7 +43,7 @@ Route::prefix('v1')->group(function () {
         // Active categories for ticket creation & filters
         Route::get('/categories', [CategoryController::class, 'activeIndex']);
 
-        // Service Locations (Requester CRUD & Agent/Admin ticket requester lookup)
+        // Service Locations (Requester CRUD)
         Route::get('/service-locations', [ServiceLocationController::class, 'index']);
         Route::post('/service-locations', [ServiceLocationController::class, 'store']);
         Route::put('/service-locations/{id}', [ServiceLocationController::class, 'update'])->whereNumber('id');
@@ -55,6 +57,8 @@ Route::prefix('v1')->group(function () {
         Route::post('/tickets/{id}/assign', [TicketController::class, 'assign'])
             ->whereNumber('id')
             ->middleware(['role:admin', 'user_type:internal']);
+        Route::post('/tickets/{id}/resolve', [TicketController::class, 'resolve'])->whereNumber('id');
+        Route::post('/tickets/{id}/close', [TicketController::class, 'close'])->whereNumber('id');
 
         // Phase 5: Phone Call Logs, Diagnosis, Requester Locations & Appointments
         Route::get('/tickets/{id}/call-logs', [CallLogController::class, 'index'])->whereNumber('id');
@@ -66,6 +70,15 @@ Route::prefix('v1')->group(function () {
 
         Route::put('/appointments/{id}', [AppointmentController::class, 'update'])->whereNumber('id');
         Route::patch('/appointments/{id}/status', [AppointmentController::class, 'updateStatus'])->whereNumber('id');
+
+        // Phase 6: Quotations & Payments
+        Route::get('/tickets/{id}/quotations', [QuotationController::class, 'index'])->whereNumber('id');
+        Route::post('/tickets/{id}/quotations', [QuotationController::class, 'store'])->whereNumber('id');
+        Route::patch('/quotations/{id}/customer-respond', [QuotationController::class, 'customerRespond'])->whereNumber('id');
+
+        Route::get('/tickets/{id}/payments', [PaymentController::class, 'index'])->whereNumber('id');
+        Route::post('/tickets/{id}/payments', [PaymentController::class, 'store'])->whereNumber('id');
+        Route::get('/payment-transactions/{id}/proof', [PaymentController::class, 'proof'])->whereNumber('id');
 
         // Admin-only routes
         Route::prefix('admin')->middleware(['role:admin', 'user_type:internal'])->group(function () {
@@ -82,6 +95,15 @@ Route::prefix('v1')->group(function () {
             Route::put('/agents/{id}', [AdminAgentController::class, 'update'])->whereNumber('id');
             Route::patch('/agents/{id}/availability', [AdminAgentController::class, 'toggleAvailability'])
                 ->whereNumber('id');
+
+            Route::get('/quotations', [QuotationController::class, 'adminIndex']);
+            Route::get('/payments', [PaymentController::class, 'adminIndex']);
+        });
+
+        // Admin Quotation Approval & Payment Verification (matches /api/v1/quotations/{id}/admin-approve & /api/v1/payments/{id}/verify)
+        Route::middleware(['role:admin', 'user_type:internal'])->group(function () {
+            Route::patch('/quotations/{id}/admin-approve', [QuotationController::class, 'adminApprove'])->whereNumber('id');
+            Route::patch('/payments/{id}/verify', [PaymentController::class, 'verify'])->whereNumber('id');
         });
 
         // Agent-only routes

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Concerns\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Tickets\AssignTicketRequest;
+use App\Http\Requests\Tickets\ResolveTicketRequest;
 use App\Http\Requests\Tickets\StoreTicketRequest;
 use App\Http\Requests\Tickets\UpdateDiagnosisRequest;
 use App\Http\Requests\Tickets\UpdateTicketRequest;
@@ -13,6 +14,7 @@ use App\Models\Ticket;
 use App\Models\TicketAssignment;
 use App\Models\TicketHistory;
 use App\Models\User;
+use App\Services\PaymentGateService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +31,7 @@ class TicketController extends Controller
         $user = $request->user();
 
         $query = Ticket::query()
-            ->with(['requester', 'agent.agentProfile', 'category', 'customerOrganization']);
+            ->with(['requester', 'agent.agentProfile', 'category', 'customerOrganization', 'latestPayment']);
 
         if ($user->role === 'requester') {
             $query->where('requester_id', $user->id);
@@ -246,6 +248,87 @@ class TicketController extends Controller
         );
     }
 
+    public function resolve(ResolveTicketRequest $request, PaymentGateService $paymentGate, int $id): JsonResponse
+    {
+        $ticket = Ticket::with('latestPayment')->findOrFail($id);
+
+        Gate::authorize('manageTechnicalWork', $ticket);
+        $paymentGate->ensureUnlocked($ticket);
+
+        $data = $request->validated();
+        $user = $request->user();
+
+        DB::transaction(function () use ($id, $user, $data): void {
+            /** @var Ticket $lockedTicket */
+            $lockedTicket = Ticket::lockForUpdate()->findOrFail($id);
+            $oldStatus = $lockedTicket->status;
+
+            $lockedTicket->root_cause = $data['root_cause'];
+            $lockedTicket->resolution_notes = $data['resolution_notes'];
+            $lockedTicket->resolved_at = now();
+            $lockedTicket->status = 'resolved';
+            $lockedTicket->save();
+
+            TicketHistory::create([
+                'ticket_id' => $lockedTicket->id,
+                'changed_by' => $user->id,
+                'old_status' => $oldStatus,
+                'new_status' => 'resolved',
+                'note' => 'Ticket marked as resolved.',
+            ]);
+        });
+
+        $updated = Ticket::with($this->detailRelations())->findOrFail($id);
+
+        return $this->successResponse(
+            new TicketResource($updated),
+            'Ticket resolved successfully.'
+        );
+    }
+
+    public function close(Request $request, PaymentGateService $paymentGate, int $id): JsonResponse
+    {
+        $ticket = Ticket::with('latestPayment')->findOrFail($id);
+        $user = $request->user();
+
+        Gate::authorize('view', $ticket);
+
+        if (! in_array($user->role, ['requester', 'admin'], true)) {
+            return $this->errorResponse('Forbidden. Only the requester or an admin can close a ticket.', 403);
+        }
+
+        $paymentGate->ensureUnlocked($ticket);
+
+        if ($ticket->status !== 'resolved') {
+            return $this->errorResponse('Only resolved tickets can be closed.', 422);
+        }
+
+        DB::transaction(function () use ($id, $user): void {
+            /** @var Ticket $lockedTicket */
+            $lockedTicket = Ticket::lockForUpdate()->findOrFail($id);
+            $oldStatus = $lockedTicket->status;
+
+            $lockedTicket->closed_at = now();
+            $lockedTicket->status = 'closed';
+            $lockedTicket->save();
+
+            TicketHistory::create([
+                'ticket_id' => $lockedTicket->id,
+                'changed_by' => $user->id,
+                'old_status' => $oldStatus,
+                'new_status' => 'closed',
+                'note' => 'Fix confirmed and ticket closed.',
+            ]);
+        });
+
+        $updated = Ticket::with($this->detailRelations())->findOrFail($id);
+
+        return $this->successResponse(
+            new TicketResource($updated),
+            'Ticket closed successfully.'
+        );
+    }
+
     /**
      * @return array<int|string, mixed>
      */
@@ -257,6 +340,7 @@ class TicketController extends Controller
             'category',
             'customerOrganization',
             'serviceLocation',
+            'latestPayment',
             'histories' => fn ($query) => $query->with('changedBy')->latest('created_at'),
             'assignments' => fn ($query) => $query->with(['agent', 'assignedBy'])->latest('assigned_at'),
         ];

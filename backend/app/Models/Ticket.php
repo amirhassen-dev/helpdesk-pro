@@ -122,4 +122,38 @@ class Ticket extends Model
     {
         return $this->hasOne(Payment::class, 'ticket_id')->latestOfMany();
     }
+
+    public function isPaymentUnlocked(): bool
+    {
+        if ($this->ticket_scope === 'internal') {
+            return true;
+        }
+
+        if ($this->relationLoaded('payments')) {
+            return $this->payments->contains('payment_status', 'paid');
+        }
+
+        if ($this->relationLoaded('latestPayment')) {
+            return $this->latestPayment?->payment_status === 'paid';
+        }
+
+        return $this->payments()->where('payment_status', 'paid')->exists();
+    }
+
+    public function resolvedPaymentStatus(): string
+    {
+        if ($this->ticket_scope === 'internal') {
+            return 'not_required';
+        }
+
+        if ($this->relationLoaded('latestPayment')) {
+            return $this->latestPayment?->payment_status ?? 'unpaid';
+        }
+
+        if ($this->relationLoaded('payments')) {
+            return $this->payments->sortByDesc('id')->first()?->payment_status ?? 'unpaid';
+        }
+
+        return $this->payments()->latest('id')->value('payment_status') ?? 'unpaid';
+    }
 }

@@ -2,6 +2,8 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import AdminAgentsView from '@/views/admin/AdminAgentsView.vue'
 import AdminDashboardView from '@/views/admin/AdminDashboardView.vue'
+import AdminPaymentsView from '@/views/admin/AdminPaymentsView.vue'
+import AdminQuotationsView from '@/views/admin/AdminQuotationsView.vue'
 import AdminTicketsView from '@/views/admin/AdminTicketsView.vue'
 import AgentDashboardView from '@/views/agent/AgentDashboardView.vue'
 import AgentTicketsView from '@/views/agent/AgentTicketsView.vue'
@@ -114,6 +116,18 @@ const routes = [
     name: 'admin.tickets',
     component: AdminTicketsView,
     meta: { requiresAuth: true, roles: ['admin'], title: 'All Tickets & Smart Assignment' },
+  },
+  {
+    path: '/admin/quotations',
+    name: 'admin.quotations',
+    component: AdminQuotationsView,
+    meta: { requiresAuth: true, roles: ['admin'], title: 'Quotation Approvals' },
+  },
+  {
+    path: '/admin/payments',
+    name: 'admin.payments',
+    component: AdminPaymentsView,
+    meta: { requiresAuth: true, roles: ['admin'], title: 'Payment Verification' },
   },
   {
     path: '/unauthorized',
