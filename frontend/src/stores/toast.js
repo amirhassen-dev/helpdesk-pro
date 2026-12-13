@@ -6,6 +6,12 @@ export const useToastStore = defineStore('toast', () => {
   let nextId = 1
 
   function show(message, type = 'success', durationMs = 4000) {
+    if (!message) return
+    const alreadyVisible = toasts.value.some(
+      (item) => item.message === message && item.type === type
+    )
+    if (alreadyVisible) return
+
     const id = nextId++
     toasts.value.push({ id, message, type })
     if (durationMs > 0) {

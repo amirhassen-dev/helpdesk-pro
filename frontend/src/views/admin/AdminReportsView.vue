@@ -202,24 +202,26 @@ onMounted(loadReports)
               <div class="border-b border-[#E2E8F0] px-5 py-3.5">
                 <h3 class="text-sm font-bold text-slate-900">Breakdown by Status</h3>
               </div>
-              <table class="min-w-full divide-y divide-[#E2E8F0] text-left text-sm">
-                <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
-                  <tr>
-                    <th class="px-5 py-3">Status</th>
-                    <th class="px-5 py-3 text-right">Count</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-[#E2E8F0] bg-white">
-                  <tr v-for="row in volume.by_status || []" :key="row.status">
-                    <td class="px-5 py-3 text-xs font-medium capitalize text-slate-700">
-                      {{ row.status.replace(/_/g, ' ') }}
-                    </td>
-                    <td class="px-5 py-3 text-right font-mono text-xs font-bold text-slate-900">
-                      {{ row.count }}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+              <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-[#E2E8F0] text-left text-sm">
+                  <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+                    <tr>
+                      <th class="px-5 py-3">Status</th>
+                      <th class="px-5 py-3 text-right">Count</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-[#E2E8F0] bg-white">
+                    <tr v-for="row in volume.by_status || []" :key="row.status">
+                      <td class="px-5 py-3 text-xs font-medium capitalize text-slate-700">
+                        {{ row.status.replace(/_/g, ' ') }}
+                      </td>
+                      <td class="px-5 py-3 text-right font-mono text-xs font-bold text-slate-900">
+                        {{ row.count }}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
 
             <!-- Category Breakdown Table -->
@@ -227,24 +229,26 @@ onMounted(loadReports)
               <div class="border-b border-[#E2E8F0] px-5 py-3.5">
                 <h3 class="text-sm font-bold text-slate-900">Breakdown by Category</h3>
               </div>
-              <table class="min-w-full divide-y divide-[#E2E8F0] text-left text-sm">
-                <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
-                  <tr>
-                    <th class="px-5 py-3">Category</th>
-                    <th class="px-5 py-3 text-right">Tickets</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-[#E2E8F0] bg-white">
-                  <tr v-for="row in volume.by_category || []" :key="row.category_id">
-                    <td class="px-5 py-3 text-xs font-medium text-slate-700">
-                      {{ row.category_name }}
-                    </td>
-                    <td class="px-5 py-3 text-right font-mono text-xs font-bold text-slate-900">
-                      {{ row.count }}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+              <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-[#E2E8F0] text-left text-sm">
+                  <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+                    <tr>
+                      <th class="px-5 py-3">Category</th>
+                      <th class="px-5 py-3 text-right">Tickets</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-[#E2E8F0] bg-white">
+                    <tr v-for="row in volume.by_category || []" :key="row.category_id">
+                      <td class="px-5 py-3 text-xs font-medium text-slate-700">
+                        {{ row.category_name }}
+                      </td>
+                      <td class="px-5 py-3 text-right font-mono text-xs font-bold text-slate-900">
+                        {{ row.count }}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </div>
@@ -338,28 +342,30 @@ onMounted(loadReports)
             <div class="border-b border-[#E2E8F0] px-6 py-4">
               <h3 class="text-sm font-bold text-slate-900">Verified Revenue by Payment Method</h3>
             </div>
-            <table class="min-w-full divide-y divide-[#E2E8F0] text-left text-sm">
-              <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                <tr>
-                  <th class="px-5 py-3.5">Payment Method</th>
-                  <th class="px-5 py-3.5 text-right">Verified Transactions</th>
-                  <th class="px-5 py-3.5 text-right">Revenue (ETB)</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-[#E2E8F0] bg-white">
-                <tr v-for="row in finance.revenue_by_method || []" :key="row.payment_method">
-                  <td class="px-5 py-3.5 font-semibold uppercase text-slate-800">
-                    {{ row.payment_method.replace('_', ' ') }}
-                  </td>
-                  <td class="px-5 py-3.5 text-right font-mono text-xs text-slate-700">
-                    {{ row.transactions_count }}
-                  </td>
-                  <td class="px-5 py-3.5 text-right font-mono text-xs font-bold text-emerald-700">
-                    {{ formatMoney(row.total_amount) }}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+            <div class="overflow-x-auto">
+              <table class="min-w-full divide-y divide-[#E2E8F0] text-left text-sm">
+                <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th class="px-5 py-3.5">Payment Method</th>
+                    <th class="px-5 py-3.5 text-right">Verified Transactions</th>
+                    <th class="px-5 py-3.5 text-right">Revenue (ETB)</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#E2E8F0] bg-white">
+                  <tr v-for="row in finance.revenue_by_method || []" :key="row.payment_method">
+                    <td class="px-5 py-3.5 font-semibold uppercase text-slate-800">
+                      {{ row.payment_method.replace('_', ' ') }}
+                    </td>
+                    <td class="px-5 py-3.5 text-right font-mono text-xs text-slate-700">
+                      {{ row.transactions_count }}
+                    </td>
+                    <td class="px-5 py-3.5 text-right font-mono text-xs font-bold text-emerald-700">
+                      {{ formatMoney(row.total_amount) }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </template>
