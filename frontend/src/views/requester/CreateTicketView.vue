@@ -16,6 +16,8 @@ const router = useRouter()
 const submitting = ref(false)
 const formError = ref('')
 const fieldErrors = ref({})
+const stagedFiles = ref([])
+const isDragging = ref(false)
 
 const form = reactive({
   title: '',
@@ -31,12 +33,12 @@ const supportMethods = [
   {
     value: 'no_preference',
     title: 'No Preference',
-    desc: 'Let the assigned specialist choose the best resolution path.',
+    desc: 'Let the assigned specialist choose the fastest resolution path.',
   },
   {
     value: 'remote',
     title: 'Remote Support',
-    desc: 'Phone diagnosis and remote screen/configuration assistance.',
+    desc: 'Phone diagnosis and remote screen or configuration assistance.',
   },
   {
     value: 'physical',
@@ -52,6 +54,36 @@ onMounted(async () => {
   }
 })
 
+function addFiles(fileList) {
+  const incoming = Array.from(fileList || [])
+  for (const file of incoming) {
+    if (!stagedFiles.value.some((f) => f.name === file.name && f.size === file.size)) {
+      stagedFiles.value.push(file)
+    }
+  }
+}
+
+function handleFileSelect(event) {
+  addFiles(event.target.files)
+  event.target.value = ''
+}
+
+function handleFileDrop(event) {
+  isDragging.value = false
+  addFiles(event.dataTransfer?.files)
+}
+
+function removeStagedFile(index) {
+  stagedFiles.value.splice(index, 1)
+}
+
+function formatSize(bytes) {
+  if (!bytes) return '0 B'
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+}
+
 async function submitTicket() {
   submitting.value = true
   formError.value = ''
@@ -66,8 +98,31 @@ async function submitTicket() {
           ? Number(form.service_location_id)
           : null,
     })
+
+    const createdId = res.data?.id
     const createdNumber = res.data?.ticket_number || 'Ticket'
-    toast.show(`${createdNumber} submitted successfully.`)
+
+    if (createdId && stagedFiles.value.length) {
+      let failedUploads = 0
+      for (const file of stagedFiles.value) {
+        try {
+          await ticketStore.uploadAttachment(createdId, file)
+        } catch {
+          failedUploads++
+        }
+      }
+      if (failedUploads > 0) {
+        toast.show(
+          `${createdNumber} submitted, though ${failedUploads} attachment(s) could not be uploaded.`,
+          'error'
+        )
+      } else {
+        toast.show(`${createdNumber} and attachments submitted successfully.`)
+      }
+    } else {
+      toast.show(`${createdNumber} submitted successfully.`)
+    }
+
     router.push('/requester/tickets')
   } catch (err) {
     formError.value = err.response?.data?.message || 'Unable to submit ticket.'
@@ -82,16 +137,16 @@ async function submitTicket() {
   <AppShell>
     <div class="space-y-6">
       <div>
-        <h2 class="text-xl font-bold text-slate-900">Create Support Ticket</h2>
-        <p class="mt-0.5 text-sm text-slate-600">
+        <h2 class="text-2xl font-semibold tracking-tight text-slate-900">Create Support Ticket</h2>
+        <p class="mt-1 text-sm text-slate-600">
           Describe your technical issue so an Admin can match you with a qualified specialist.
         </p>
       </div>
 
       <div class="grid gap-6 lg:grid-cols-10">
-        <!-- 70% Form -->
+        <!-- 70% Form Card -->
         <form
-          class="space-y-5 rounded-xl border border-[#E2E8F0] bg-white p-6 lg:col-span-7"
+          class="space-y-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-7"
           @submit.prevent="submitTicket"
         >
           <div
@@ -111,7 +166,7 @@ async function submitTicket() {
               type="text"
               required
               placeholder="e.g., Office printer offline after network change"
-              class="mt-1.5 w-full rounded-lg border border-[#E2E8F0] px-3.5 py-2 text-sm focus:border-[#2563EB] focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
+              class="mt-1.5 w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
             />
             <p v-if="fieldErrors.title" class="mt-1 text-xs text-red-600">
               {{ fieldErrors.title[0] }}
@@ -127,7 +182,7 @@ async function submitTicket() {
                 id="ticket-category"
                 v-model="form.category_id"
                 required
-                class="mt-1.5 w-full rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
+                class="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm focus:border-blue-600 focus:outline-none"
               >
                 <option value="" disabled>Select category</option>
                 <option v-for="cat in ticketStore.categories" :key="cat.id" :value="cat.id">
@@ -146,7 +201,7 @@ async function submitTicket() {
               <select
                 id="ticket-priority"
                 v-model="form.priority"
-                class="mt-1.5 w-full rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
+                class="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm focus:border-blue-600 focus:outline-none"
               >
                 <option value="low">Low</option>
                 <option value="medium">Medium</option>
@@ -165,7 +220,7 @@ async function submitTicket() {
                 type="tel"
                 required
                 placeholder="+251911223344"
-                class="mt-1.5 w-full rounded-lg border border-[#E2E8F0] px-3.5 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
+                class="mt-1.5 w-full rounded-lg border border-slate-200 px-3.5 py-2 font-mono text-sm focus:border-blue-600 focus:outline-none"
               />
               <p v-if="fieldErrors.contact_phone" class="mt-1 text-xs text-red-600">
                 {{ fieldErrors.contact_phone[0] }}
@@ -173,39 +228,7 @@ async function submitTicket() {
             </div>
           </div>
 
-          <!-- Conditional Physical Service Location Picker -->
-          <div
-            v-if="form.preferred_support_method === 'physical'"
-            class="rounded-xl border border-blue-200 bg-blue-50/40 p-4"
-          >
-            <div class="flex items-center justify-between gap-2">
-              <label for="ticket-location" class="block text-xs font-semibold text-slate-800">
-                Preferred Physical Service Location (Optional)
-              </label>
-              <RouterLink
-                to="/requester/locations"
-                class="text-xs font-semibold text-[#2563EB] hover:underline"
-              >
-                Manage Locations →
-              </RouterLink>
-            </div>
-            <select
-              v-if="locationStore.locations.length"
-              id="ticket-location"
-              v-model="form.service_location_id"
-              class="mt-2 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
-            >
-              <option value="">Select a saved address (or confirm later)</option>
-              <option v-for="loc in locationStore.locations" :key="loc.id" :value="loc.id">
-                {{ loc.city }}, {{ loc.sub_city }} — {{ loc.address }}
-              </option>
-            </select>
-            <p v-else class="mt-1.5 text-xs text-slate-600">
-              No saved addresses yet. You can add one under Service Locations before your onsite
-              visit.
-            </p>
-          </div>
-
+          <!-- Visual Support Preference Cards -->
           <div>
             <span class="block text-sm font-medium text-slate-700">
               Preferred Support Method
@@ -214,11 +237,11 @@ async function submitTicket() {
               <label
                 v-for="method in supportMethods"
                 :key="method.value"
-                class="cursor-pointer rounded-xl border p-3.5 transition"
+                class="cursor-pointer rounded-xl border p-4 transition"
                 :class="
                   form.preferred_support_method === method.value
-                    ? 'border-[#2563EB] bg-blue-50/70 ring-1 ring-[#2563EB]'
-                    : 'border-[#E2E8F0] bg-white hover:bg-slate-50'
+                    ? 'border-blue-600 bg-blue-50/70 ring-1 ring-blue-600'
+                    : 'border-slate-200 bg-white hover:bg-slate-50'
                 "
               >
                 <input
@@ -227,55 +250,73 @@ async function submitTicket() {
                   :value="method.value"
                   class="sr-only"
                 />
-                <p
-                  class="text-xs font-semibold"
-                  :class="
-                    form.preferred_support_method === method.value
-                      ? 'text-[#2563EB]'
-                      : 'text-slate-900'
-                  "
-                >
-                  {{ method.title }}
-                </p>
-                <p class="mt-1 text-[11px] leading-relaxed text-slate-600">
+                <div class="flex items-center justify-between gap-2">
+                  <p
+                    class="text-xs font-semibold"
+                    :class="
+                      form.preferred_support_method === method.value
+                        ? 'text-blue-700'
+                        : 'text-slate-900'
+                    "
+                  >
+                    {{ method.title }}
+                  </p>
+                  <span
+                    class="h-2.5 w-2.5 rounded-full border"
+                    :class="
+                      form.preferred_support_method === method.value
+                        ? 'border-blue-600 bg-blue-600'
+                        : 'border-slate-300 bg-white'
+                    "
+                  />
+                </div>
+                <p class="mt-1.5 text-[11px] leading-relaxed text-slate-600">
                   {{ method.desc }}
                 </p>
               </label>
             </div>
           </div>
 
-          <!-- Conditional Physical Service Location Picker -->
-          <div
-            v-if="form.preferred_support_method === 'physical'"
-            class="rounded-xl border border-blue-200 bg-blue-50/40 p-4"
+          <!-- Smooth Conditional Physical Service Location Picker -->
+          <Transition
+            enter-active-class="transition duration-200 ease-out"
+            enter-from-class="opacity-0 -translate-y-1"
+            enter-to-class="opacity-100 translate-y-0"
+            leave-active-class="transition duration-150 ease-in"
+            leave-from-class="opacity-100 translate-y-0"
+            leave-to-class="opacity-0 -translate-y-1"
           >
-            <div class="flex items-center justify-between gap-2">
-              <label for="ticket-location" class="block text-xs font-semibold text-slate-800">
-                Preferred Physical Service Location (Optional)
-              </label>
-              <RouterLink
-                to="/requester/locations"
-                class="text-xs font-semibold text-[#2563EB] hover:underline"
-              >
-                Manage Locations →
-              </RouterLink>
-            </div>
-            <select
-              v-if="locationStore.locations.length"
-              id="ticket-location"
-              v-model="form.service_location_id"
-              class="mt-2 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
+            <div
+              v-if="form.preferred_support_method === 'physical'"
+              class="rounded-xl border border-blue-200 bg-blue-50/50 p-4"
             >
-              <option value="">Select a saved address (or confirm later)</option>
-              <option v-for="loc in locationStore.locations" :key="loc.id" :value="loc.id">
-                {{ loc.city }}, {{ loc.sub_city }} — {{ loc.address }}
-              </option>
-            </select>
-            <p v-else class="mt-1.5 text-xs text-slate-600">
-              No saved addresses yet. You can add one under Service Locations before your onsite
-              visit.
-            </p>
-          </div>
+              <div class="flex items-center justify-between gap-2">
+                <label for="ticket-location" class="block text-xs font-semibold text-slate-800">
+                  Service Location for Onsite Visit (Optional)
+                </label>
+                <RouterLink
+                  to="/requester/locations"
+                  class="text-xs font-semibold text-blue-600 hover:underline"
+                >
+                  Manage Locations →
+                </RouterLink>
+              </div>
+              <select
+                v-if="locationStore.locations.length"
+                id="ticket-location"
+                v-model="form.service_location_id"
+                class="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+              >
+                <option value="">Select a saved address (or confirm later)</option>
+                <option v-for="loc in locationStore.locations" :key="loc.id" :value="loc.id">
+                  {{ loc.city }}, {{ loc.sub_city }} — {{ loc.address }}
+                </option>
+              </select>
+              <p v-else class="mt-1.5 text-xs text-slate-600">
+                No saved addresses yet. Add one under Service Locations before your onsite visit.
+              </p>
+            </div>
+          </Transition>
 
           <div>
             <label for="ticket-desc" class="block text-sm font-medium text-slate-700">
@@ -287,17 +328,69 @@ async function submitTicket() {
               rows="5"
               required
               placeholder="Include error messages, affected device/service, and when the issue began..."
-              class="mt-1.5 w-full rounded-lg border border-[#E2E8F0] px-3.5 py-2 text-sm focus:border-[#2563EB] focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
+              class="mt-1.5 w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
             />
             <p v-if="fieldErrors.description" class="mt-1 text-xs text-red-600">
               {{ fieldErrors.description[0] }}
             </p>
           </div>
 
-          <div class="flex justify-end gap-3 border-t border-[#E2E8F0] pt-4">
+          <!-- Drag-and-drop Attachments Area -->
+          <div>
+            <label class="block text-sm font-medium text-slate-700">
+              Attachments (Optional)
+            </label>
+            <label
+              class="mt-1.5 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-5 text-center transition"
+              :class="
+                isDragging
+                  ? 'border-blue-600 bg-blue-50'
+                  : 'border-slate-200 bg-slate-50 hover:bg-slate-100/70'
+              "
+              @dragover.prevent="isDragging = true"
+              @dragleave.prevent="isDragging = false"
+              @drop.prevent="handleFileDrop"
+            >
+              <input
+                type="file"
+                multiple
+                accept=".pdf,.jpg,.jpeg,.png,.txt"
+                class="sr-only"
+                @change="handleFileSelect"
+              />
+              <p class="text-xs font-semibold text-slate-700">
+                Drag &amp; drop screenshots or logs here, or click to browse
+              </p>
+              <p class="mt-1 text-[11px] text-slate-500">PDF, JPG, PNG, TXT — max 5MB per file</p>
+            </label>
+
+            <ul v-if="stagedFiles.length" class="mt-2.5 space-y-1.5">
+              <li
+                v-for="(file, idx) in stagedFiles"
+                :key="`${file.name}-${file.size}`"
+                class="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+              >
+                <span class="truncate font-medium text-slate-800">
+                  {{ file.name }}
+                  <span class="ml-1 font-mono text-[11px] text-slate-500">
+                    ({{ formatSize(file.size) }})
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  class="text-xs font-medium text-red-600 hover:underline"
+                  @click="removeStagedFile(idx)"
+                >
+                  Remove
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <div class="flex justify-end gap-3 border-t border-slate-200 pt-4">
             <button
               type="button"
-              class="rounded-lg border border-[#E2E8F0] px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
               @click="router.push('/requester/tickets')"
             >
               Cancel
@@ -305,38 +398,46 @@ async function submitTicket() {
             <button
               type="submit"
               :disabled="submitting"
-              class="rounded-lg bg-[#2563EB] px-5 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
+              class="rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-50"
             >
               {{ submitting ? 'Submitting...' : 'Submit Ticket' }}
             </button>
           </div>
         </form>
 
-        <!-- 30% Quick Tips Card -->
-        <aside class="space-y-4 lg:col-span-3">
-          <div class="rounded-xl border border-[#E2E8F0] bg-white p-5">
-            <p class="font-mono text-xs font-semibold uppercase tracking-wider text-[#2563EB]">
-              Quick Tips
+        <!-- 30% Sticky Support Tips & Response Guide -->
+        <aside class="lg:col-span-3">
+          <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-22">
+            <p class="font-mono text-xs font-semibold uppercase tracking-wider text-blue-600">
+              Support Tips &amp; Response Guide
             </p>
-            <h3 class="mt-1 text-sm font-bold text-slate-900">Before You Submit</h3>
-            <ul class="mt-3 space-y-2.5 text-xs leading-relaxed text-slate-600">
-              <li>
-                • <span class="font-semibold text-slate-800">Pick the exact Category:</span> Our
-                Admin matches your ticket to specialists certified for that category.
+            <h3 class="mt-1 text-base font-semibold text-slate-900">Before You Submit</h3>
+            <ul class="mt-4 space-y-3 text-xs leading-relaxed text-slate-600">
+              <li class="rounded-lg bg-slate-50 p-3">
+                <p class="font-semibold text-slate-800">1. Pick the Exact Category</p>
+                <p class="mt-0.5">
+                  Our Admin matches your ticket to specialists certified for that domain.
+                </p>
               </li>
-              <li>
-                • <span class="font-semibold text-slate-800">Confirm your Phone:</span> Agents call
-                this number first for rapid phone diagnosis.
+              <li class="rounded-lg bg-slate-50 p-3">
+                <p class="font-semibold text-slate-800">2. Confirm Your Phone Number</p>
+                <p class="mt-0.5">
+                  Assigned agents call this number for fast diagnosis and Remote vs. Physical triage.
+                </p>
               </li>
-              <li>
-                • <span class="font-semibold text-slate-800">Priority Guide:</span> Reserve
-                <span class="font-semibold text-red-600">Critical</span> for total business or
-                network outages.
+              <li class="rounded-lg bg-slate-50 p-3">
+                <p class="font-semibold text-slate-800">3. Priority Guidelines</p>
+                <p class="mt-0.5">
+                  Reserve <span class="font-semibold text-red-600">Critical</span> for total
+                  business, firewall, or network outages.
+                </p>
               </li>
-              <li>
-                • <span class="font-semibold text-slate-800">External Support Policy:</span> If
-                quoted work is required, you will review and approve the quotation prior to upfront
-                payment.
+              <li class="rounded-lg bg-blue-50/70 p-3 text-slate-700">
+                <p class="font-semibold text-blue-800">4. Upfront Payment Policy</p>
+                <p class="mt-0.5">
+                  External quoted services require quotation approval and verified upfront payment
+                  before technical execution completes.
+                </p>
               </li>
             </ul>
           </div>

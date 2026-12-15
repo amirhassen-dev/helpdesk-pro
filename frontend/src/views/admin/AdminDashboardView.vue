@@ -2,6 +2,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppShell from '@/components/AppShell.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import PriorityBadge from '@/components/PriorityBadge.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useDashboardStore } from '@/stores/dashboards'
@@ -14,15 +16,15 @@ const data = computed(() => dashboardStore.adminData)
 const kpis = computed(() => data.value?.kpis || {})
 
 const statusMeta = {
-  open: { label: 'Open', bar: 'bg-blue-500', text: 'text-blue-700' },
-  assigned: { label: 'Assigned', bar: 'bg-indigo-500', text: 'text-indigo-700' },
-  in_progress: { label: 'In Progress', bar: 'bg-sky-500', text: 'text-sky-700' },
-  waiting_for_requester: { label: 'Waiting for Requester', bar: 'bg-amber-500', text: 'text-amber-700' },
-  waiting_for_visit: { label: 'Waiting for Visit', bar: 'bg-orange-500', text: 'text-orange-700' },
-  resolved: { label: 'Resolved', bar: 'bg-emerald-500', text: 'text-emerald-700' },
-  closed: { label: 'Closed', bar: 'bg-slate-500', text: 'text-slate-700' },
-  reopened: { label: 'Reopened', bar: 'bg-rose-500', text: 'text-rose-700' },
-  cancelled: { label: 'Cancelled', bar: 'bg-slate-300', text: 'text-slate-500' },
+  open: { label: 'Open', bar: 'bg-blue-500' },
+  assigned: { label: 'Assigned', bar: 'bg-indigo-500' },
+  in_progress: { label: 'In Progress', bar: 'bg-amber-500' },
+  waiting_for_requester: { label: 'Waiting for Requester', bar: 'bg-sky-500' },
+  waiting_for_visit: { label: 'Waiting for Visit', bar: 'bg-purple-500' },
+  resolved: { label: 'Resolved', bar: 'bg-emerald-500' },
+  closed: { label: 'Closed', bar: 'bg-slate-500' },
+  reopened: { label: 'Reopened', bar: 'bg-rose-500' },
+  cancelled: { label: 'Cancelled', bar: 'bg-red-400' },
 }
 
 const statusChartRows = computed(() => {
@@ -35,7 +37,7 @@ const statusChartRows = computed(() => {
   return rows.map((row) => ({
     ...row,
     label: statusMeta[row.status]?.label || row.status.replace(/_/g, ' '),
-    barClass: statusMeta[row.status]?.bar || 'bg-[#2563EB]',
+    barClass: statusMeta[row.status]?.bar || 'bg-blue-600',
     widthPct: row.count > 0 ? Math.max(4, Math.round((row.count / max) * 100)) : 0,
     sharePct: Math.round((row.count / total) * 100),
   }))
@@ -95,37 +97,34 @@ onMounted(() => {
 <template>
   <AppShell>
     <div class="space-y-6">
-      <!-- Welcome / Actions Bar -->
+      <!-- Page Header -->
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p class="font-mono text-xs font-semibold uppercase tracking-wider text-[#2563EB]">
+          <p class="font-mono text-xs font-semibold uppercase tracking-wider text-blue-600">
             Admin Control Center · {{ auth.userType }}
           </p>
-          <h2 class="mt-0.5 text-xl font-bold text-slate-900">Operations &amp; Revenue Overview</h2>
+          <h2 class="mt-0.5 text-2xl font-semibold tracking-tight text-slate-900">
+            Operations &amp; Revenue Overview
+          </h2>
         </div>
 
         <div class="flex flex-wrap gap-2">
           <RouterLink
             to="/admin/tickets?unassigned=true"
-            class="rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            class="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
           >
             Dispatch Queue
           </RouterLink>
           <RouterLink
             to="/admin/reports"
-            class="rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+            class="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700"
           >
             Reports &amp; CSV Export
           </RouterLink>
         </div>
       </div>
 
-      <div
-        v-if="dashboardStore.loading && !data"
-        class="rounded-xl border border-[#E2E8F0] bg-white p-10 text-center text-sm text-slate-500"
-      >
-        Loading admin metrics...
-      </div>
+      <LoadingSkeleton v-if="dashboardStore.loading && !data" variant="kpis" :rows="4" />
 
       <div
         v-else-if="dashboardStore.error && !data"
@@ -137,10 +136,17 @@ onMounted(() => {
       <template v-else-if="data">
         <!-- 5 KPI Cards -->
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <div class="rounded-xl border border-[#E2E8F0] bg-white p-5">
-            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Total Tickets
-            </p>
+          <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Total Tickets
+              </p>
+              <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4">
+                  <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+                </svg>
+              </span>
+            </div>
             <p class="mt-2 font-mono text-2xl font-bold text-slate-900">
               {{ kpis.total_tickets ?? 0 }}
             </p>
@@ -154,43 +160,67 @@ onMounted(() => {
 
           <RouterLink
             to="/admin/tickets?unassigned=true"
-            class="rounded-xl border border-[#E2E8F0] bg-white p-5 transition hover:border-[#2563EB]"
+            class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-400"
           >
-            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Unassigned Active
-            </p>
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Unassigned
+              </p>
+              <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M12 8v4l3 3" />
+                </svg>
+              </span>
+            </div>
             <p
               class="mt-2 font-mono text-2xl font-bold"
               :class="(kpis.unassigned_tickets_count || 0) > 0 ? 'text-amber-600' : 'text-slate-900'"
             >
               {{ kpis.unassigned_tickets_count ?? 0 }}
             </p>
-            <p class="mt-1.5 text-xs text-[#2563EB]">Needs specialist match →</p>
+            <p class="mt-1.5 text-xs font-medium text-blue-600">Smart dispatch →</p>
           </RouterLink>
 
           <RouterLink
             to="/admin/quotations"
-            class="rounded-xl border border-[#E2E8F0] bg-white p-5 transition hover:border-[#2563EB]"
+            class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-400"
           >
-            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Pending Quotations
-            </p>
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Pending Quotes
+              </p>
+              <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+                  <path d="M14 2v6h6" />
+                </svg>
+              </span>
+            </div>
             <p
               class="mt-2 font-mono text-2xl font-bold"
-              :class="(kpis.pending_quotations_count || 0) > 0 ? 'text-[#2563EB]' : 'text-slate-900'"
+              :class="(kpis.pending_quotations_count || 0) > 0 ? 'text-blue-600' : 'text-slate-900'"
             >
               {{ kpis.pending_quotations_count ?? 0 }}
             </p>
-            <p class="mt-1.5 text-xs text-slate-500">Awaiting admin review →</p>
+            <p class="mt-1.5 text-xs text-slate-500">Awaiting approval →</p>
           </RouterLink>
 
           <RouterLink
             to="/admin/payments"
-            class="rounded-xl border border-[#E2E8F0] bg-white p-5 transition hover:border-[#2563EB]"
+            class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-400"
           >
-            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Pending Payments
-            </p>
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Pending Payments
+              </p>
+              <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4">
+                  <rect width="20" height="14" x="2" y="5" rx="2" />
+                  <path d="M2 10h20" />
+                </svg>
+              </span>
+            </div>
             <p
               class="mt-2 font-mono text-2xl font-bold"
               :class="(kpis.pending_payments_count || 0) > 0 ? 'text-amber-600' : 'text-slate-900'"
@@ -202,11 +232,18 @@ onMounted(() => {
 
           <RouterLink
             to="/admin/reports"
-            class="rounded-xl border border-emerald-200 bg-emerald-50/40 p-5 transition hover:border-emerald-400"
+            class="rounded-xl border border-emerald-200 bg-emerald-50/40 p-5 shadow-sm transition hover:border-emerald-400"
           >
-            <p class="text-xs font-semibold uppercase tracking-wider text-emerald-700">
-              Verified Revenue
-            </p>
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+                Verified Revenue
+              </p>
+              <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4">
+                  <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+                </svg>
+              </span>
+            </div>
             <p class="mt-2 font-mono text-xl font-bold text-emerald-800">
               {{ formatMoney(kpis.total_verified_revenue) }}
             </p>
@@ -217,10 +254,10 @@ onMounted(() => {
         <!-- Charts Row -->
         <div class="grid gap-6 lg:grid-cols-2">
           <!-- Tickets by Status (Horizontal Bar Chart) -->
-          <div class="rounded-xl border border-[#E2E8F0] bg-white p-6">
+          <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <div class="flex items-center justify-between">
               <div>
-                <h3 class="text-sm font-bold text-slate-900">Tickets by Status</h3>
+                <h3 class="text-base font-semibold text-slate-900">Tickets by Status</h3>
                 <p class="mt-0.5 text-xs text-slate-500">
                   Live lifecycle distribution across all helpdesk tickets.
                 </p>
@@ -249,20 +286,19 @@ onMounted(() => {
           </div>
 
           <!-- Tickets by Category (SVG Donut Chart) -->
-          <div class="rounded-xl border border-[#E2E8F0] bg-white p-6">
+          <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <div>
-              <h3 class="text-sm font-bold text-slate-900">Tickets by Category</h3>
+              <h3 class="text-base font-semibold text-slate-900">Tickets by Category</h3>
               <p class="mt-0.5 text-xs text-slate-500">
                 Breakdown by technical support domain.
               </p>
             </div>
 
-            <div
+            <EmptyState
               v-if="donutSlices.length === 0"
-              class="mt-6 rounded-lg border border-dashed border-slate-200 p-8 text-center text-xs text-slate-500"
-            >
-              No categories configured yet.
-            </div>
+              title="No categories configured"
+              description="Add problem categories to organize ticket demand."
+            />
 
             <div v-else class="mt-5 grid items-center gap-6 sm:grid-cols-12">
               <div class="flex justify-center sm:col-span-5">
@@ -314,11 +350,11 @@ onMounted(() => {
                 <div
                   v-for="slice in donutSlices"
                   :key="slice.category_name"
-                  class="flex items-center justify-between rounded-lg border border-transparent px-2.5 py-1.5 text-xs transition hover:border-[#E2E8F0] hover:bg-slate-50"
+                  class="flex items-center justify-between rounded-lg border border-transparent px-2.5 py-1.5 text-xs transition hover:border-slate-200 hover:bg-slate-50"
                   @mouseenter="hoveredCategory = slice"
                   @mouseleave="hoveredCategory = null"
                 >
-                  <div class="flex items-center gap-2 min-w-0">
+                  <div class="flex min-w-0 items-center gap-2">
                     <span
                       class="h-2.5 w-2.5 shrink-0 rounded-full"
                       :style="{ backgroundColor: slice.color }"
@@ -340,30 +376,29 @@ onMounted(() => {
         <!-- Bottom Action Queues -->
         <div class="grid gap-6 lg:grid-cols-2">
           <!-- Unassigned Tickets Queue -->
-          <div class="rounded-xl border border-[#E2E8F0] bg-white p-6">
+          <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <div class="flex items-center justify-between">
               <div>
-                <h3 class="text-sm font-bold text-slate-900">Unassigned Tickets</h3>
+                <h3 class="text-base font-semibold text-slate-900">Unassigned Tickets</h3>
                 <p class="mt-0.5 text-xs text-slate-500">
                   Latest incoming tickets awaiting skill-based agent matching.
                 </p>
               </div>
               <RouterLink
                 to="/admin/tickets?unassigned=true"
-                class="text-xs font-semibold text-[#2563EB] hover:underline"
+                class="text-xs font-semibold text-blue-600 hover:underline"
               >
                 View All →
               </RouterLink>
             </div>
 
-            <div
+            <EmptyState
               v-if="!data.recent_unassigned_tickets?.length"
-              class="mt-4 rounded-lg border border-dashed border-[#E2E8F0] p-6 text-center text-xs text-slate-500"
-            >
-              All active tickets have been assigned.
-            </div>
+              title="All active tickets are assigned"
+              description="New incoming tickets waiting for dispatch will show up here."
+            />
 
-            <ul v-else class="mt-4 divide-y divide-[#E2E8F0]">
+            <ul v-else class="mt-4 divide-y divide-slate-200">
               <li
                 v-for="ticket in data.recent_unassigned_tickets"
                 :key="ticket.id"
@@ -371,11 +406,11 @@ onMounted(() => {
               >
                 <div class="min-w-0 flex-1">
                   <div class="flex flex-wrap items-center gap-2">
-                    <span class="font-mono text-xs font-bold text-[#2563EB]">
+                    <span class="font-mono text-xs font-bold text-blue-600">
                       {{ ticket.ticket_number }}
                     </span>
                     <PriorityBadge :priority="ticket.priority" />
-                    <span class="rounded bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">
+                    <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">
                       {{ ticket.category?.name }}
                     </span>
                   </div>
@@ -390,7 +425,7 @@ onMounted(() => {
 
                 <RouterLink
                   :to="`/admin/tickets?assign=${ticket.id}`"
-                  class="shrink-0 rounded-lg bg-[#2563EB] px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                  class="shrink-0 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700"
                 >
                   Smart Assign
                 </RouterLink>
@@ -399,30 +434,29 @@ onMounted(() => {
           </div>
 
           <!-- Payments Awaiting Verification Queue -->
-          <div class="rounded-xl border border-[#E2E8F0] bg-white p-6">
+          <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <div class="flex items-center justify-between">
               <div>
-                <h3 class="text-sm font-bold text-slate-900">Payments Awaiting Verification</h3>
+                <h3 class="text-base font-semibold text-slate-900">Payments Awaiting Verification</h3>
                 <p class="mt-0.5 text-xs text-slate-500">
                   Customer proofs waiting for Admin approval to unlock work.
                 </p>
               </div>
               <RouterLink
                 to="/admin/payments"
-                class="text-xs font-semibold text-[#2563EB] hover:underline"
+                class="text-xs font-semibold text-blue-600 hover:underline"
               >
                 Review Queue →
               </RouterLink>
             </div>
 
-            <div
+            <EmptyState
               v-if="!data.recent_pending_payments?.length"
-              class="mt-4 rounded-lg border border-dashed border-[#E2E8F0] p-6 text-center text-xs text-slate-500"
-            >
-              No payments pending verification.
-            </div>
+              title="No pending payment proofs"
+              description="Customer bank transfer and Telebirr proofs will queue here for verification."
+            />
 
-            <ul v-else class="mt-4 divide-y divide-[#E2E8F0]">
+            <ul v-else class="mt-4 divide-y divide-slate-200">
               <li
                 v-for="payment in data.recent_pending_payments"
                 :key="payment.id"
@@ -430,7 +464,7 @@ onMounted(() => {
               >
                 <div class="min-w-0 flex-1">
                   <div class="flex flex-wrap items-center gap-2">
-                    <span class="font-mono text-xs font-bold text-[#2563EB]">
+                    <span class="font-mono text-xs font-bold text-blue-600">
                       {{ payment.ticket?.ticket_number || `Ticket #${payment.ticket_id}` }}
                     </span>
                     <span
@@ -451,7 +485,7 @@ onMounted(() => {
                   </span>
                   <RouterLink
                     to="/admin/payments"
-                    class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                    class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700"
                   >
                     Verify
                   </RouterLink>

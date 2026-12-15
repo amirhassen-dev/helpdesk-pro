@@ -1,8 +1,11 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AppShell from '@/components/AppShell.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import Pagination from '@/components/Pagination.vue'
+import PaymentStatusBadge from '@/components/PaymentStatusBadge.vue'
 import PriorityBadge from '@/components/PriorityBadge.vue'
 import SearchFilter from '@/components/SearchFilter.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -107,7 +110,20 @@ async function confirmAssignment() {
   }
 }
 
+watch(
+  () => route.query.search,
+  (val) => {
+    if (typeof val === 'string' && val !== filters.search) {
+      filters.search = val
+      loadTickets(1)
+    }
+  }
+)
+
 onMounted(async () => {
+  if (typeof route.query.search === 'string') {
+    filters.search = route.query.search
+  }
   if (route.query.unassigned === 'true') {
     filters.unassigned = true
   }
@@ -133,7 +149,9 @@ function formatDate(iso) {
   <AppShell>
     <div class="space-y-6">
       <div>
-        <h2 class="text-xl font-bold text-slate-900">All Tickets &amp; Smart Assignment</h2>
+        <h2 class="text-2xl font-semibold tracking-tight text-slate-900">
+          All Tickets &amp; Smart Assignment
+        </h2>
         <p class="mt-0.5 text-sm text-slate-600">
           Review incoming tickets across Internal and External scopes and match them to qualified
           specialists.
@@ -157,17 +175,19 @@ function formatDate(iso) {
         @reset="resetFilters"
       />
 
-      <div class="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white">
-        <div v-if="ticketStore.loading" class="p-8 text-center text-sm text-slate-500">
-          Loading tickets...
-        </div>
+      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <LoadingSkeleton v-if="ticketStore.loading" variant="table" :rows="6" />
 
-        <div v-else-if="!ticketStore.tickets.length" class="p-8 text-center text-sm text-slate-500">
-          No tickets found.
-        </div>
+        <EmptyState
+          v-else-if="!ticketStore.tickets.length"
+          title="No tickets match your filters"
+          description="Try clearing search filters or check a different status."
+          action-label="Clear Filters"
+          @action="resetFilters"
+        />
 
         <div v-else class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-[#E2E8F0] text-left text-sm">
+          <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
             <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
               <tr>
                 <th class="px-5 py-3.5">Ticket #</th>
@@ -176,12 +196,13 @@ function formatDate(iso) {
                 <th class="px-5 py-3.5">Category</th>
                 <th class="px-5 py-3.5">Priority</th>
                 <th class="px-5 py-3.5">Status</th>
+                <th class="px-5 py-3.5">Payment Gate</th>
                 <th class="px-5 py-3.5">Assigned Agent</th>
                 <th class="px-5 py-3.5">Created</th>
                 <th class="px-5 py-3.5 text-right">Action</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-[#E2E8F0] bg-white">
+            <tbody class="divide-y divide-slate-200 bg-white">
               <tr v-for="ticket in ticketStore.tickets" :key="ticket.id" class="hover:bg-slate-50/70">
                 <td class="px-5 py-4">
                   <button
@@ -217,6 +238,9 @@ function formatDate(iso) {
                 </td>
                 <td class="px-5 py-4">
                   <StatusBadge :status="ticket.status" />
+                </td>
+                <td class="px-5 py-4">
+                  <PaymentStatusBadge :status="ticket.payment_status" />
                 </td>
                 <td class="px-5 py-4 text-xs text-slate-700">
                   {{ ticket.agent?.name || 'Unassigned' }}
@@ -286,27 +310,34 @@ function formatDate(iso) {
 
           <template v-else>
             <!-- Recommended Agents -->
-            <div>
-              <h4 class="text-xs font-bold uppercase tracking-wider text-[#2563EB]">
-                Recommended Agents (Matches Category)
-              </h4>
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
+              <div class="flex items-center justify-between gap-2">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-800">
+                  Recommended Agents (Matches Category)
+                </h4>
+                <span
+                  class="rounded-full bg-emerald-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-800"
+                >
+                  Sorted by Lowest Load
+                </span>
+              </div>
 
               <div
                 v-if="!recommendedAgents.length"
-                class="mt-2 rounded-lg border border-[#E2E8F0] bg-slate-50 p-3 text-xs text-slate-500"
+                class="mt-2 rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-500"
               >
                 No available agents currently match this exact category. Select an agent below.
               </div>
 
-              <div v-else class="mt-2 space-y-2">
+              <div v-else class="mt-2.5 space-y-2">
                 <label
                   v-for="agent in recommendedAgents"
                   :key="agent.id"
                   class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5 transition"
                   :class="
                     selectedAgentId === agent.id
-                      ? 'border-[#2563EB] bg-blue-50/70 ring-1 ring-[#2563EB]'
-                      : 'border-blue-200 bg-blue-50/30 hover:bg-blue-50/60'
+                      ? 'border-blue-600 bg-blue-50/80 ring-1 ring-blue-600'
+                      : 'border-emerald-200 bg-white hover:border-blue-300'
                   "
                 >
                   <div class="flex items-center gap-3">

@@ -1,6 +1,8 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import AppShell from '@/components/AppShell.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import Pagination from '@/components/Pagination.vue'
 import PaymentStatusBadge from '@/components/PaymentStatusBadge.vue'
 import { useQuotationPaymentStore } from '@/stores/quotationsPayments'
@@ -153,7 +155,7 @@ onMounted(() => loadPayments(1))
   <AppShell>
     <div class="space-y-6">
       <div>
-        <h2 class="text-xl font-bold text-slate-900">Payment Verification</h2>
+        <h2 class="text-2xl font-semibold tracking-tight text-slate-900">Payment Verification</h2>
         <p class="mt-0.5 text-sm text-slate-600">
           Inspect submitted transaction references and proofs before unlocking external ticket
           work.
@@ -168,8 +170,8 @@ onMounted(() => loadPayments(1))
           class="rounded-lg border px-3.5 py-2 text-xs font-semibold transition"
           :class="
             activeStatus === tab.key
-              ? 'border-[#2563EB] bg-[#2563EB] text-white'
-              : 'border-[#E2E8F0] bg-white text-slate-700 hover:bg-slate-50'
+              ? 'border-blue-600 bg-blue-600 text-white shadow-sm'
+              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
           "
           @click="selectTab(tab.key)"
         >
@@ -177,17 +179,14 @@ onMounted(() => loadPayments(1))
         </button>
       </div>
 
-      <div class="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white">
-        <div v-if="qpStore.loading" class="p-8 text-center text-sm text-slate-500">
-          Loading payments...
-        </div>
+      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <LoadingSkeleton v-if="qpStore.loading" variant="table" :rows="5" />
 
-        <div
+        <EmptyState
           v-else-if="!qpStore.adminPayments.length"
-          class="p-8 text-center text-sm text-slate-500"
-        >
-          No payments in this queue.
-        </div>
+          title="No payment submissions in this queue"
+          description="External customer payments submitted for verification will appear here."
+        />
 
         <div v-else class="overflow-x-auto">
           <table class="min-w-full divide-y divide-[#E2E8F0] text-left text-sm">

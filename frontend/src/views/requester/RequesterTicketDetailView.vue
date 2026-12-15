@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import AppShell from '@/components/AppShell.vue'
 import AppointmentStatusBadge from '@/components/AppointmentStatusBadge.vue'
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import PaymentStatusBadge from '@/components/PaymentStatusBadge.vue'
 import PriorityBadge from '@/components/PriorityBadge.vue'
 import QuotationStatusBadge from '@/components/QuotationStatusBadge.vue'
@@ -286,12 +287,7 @@ function formatDateTime(iso) {
         </div>
       </div>
 
-      <div
-        v-if="loading"
-        class="rounded-xl border border-[#E2E8F0] bg-white p-10 text-center text-sm text-slate-500"
-      >
-        Loading ticket details...
-      </div>
+      <LoadingSkeleton v-if="loading" variant="cards" :rows="4" />
 
       <div
         v-else-if="errorMessage"
@@ -301,12 +297,12 @@ function formatDateTime(iso) {
       </div>
 
       <div v-else-if="ticket" class="grid gap-6 lg:grid-cols-12">
-        <!-- Main Column -->
-        <div class="space-y-5 lg:col-span-8">
+        <!-- 65% Left Main Column -->
+        <div class="space-y-6 lg:col-span-8">
           <!-- Resolution Confirmation Banner -->
           <div
             v-if="ticket.status === 'resolved'"
-            class="rounded-xl border border-emerald-200 bg-emerald-50/80 p-6"
+            class="rounded-xl border border-emerald-200 border-l-4 border-l-emerald-600 bg-emerald-50/80 p-6 shadow-sm"
           >
             <div class="flex flex-wrap items-start justify-between gap-4">
               <div>
@@ -699,131 +695,154 @@ function formatDateTime(iso) {
             </div>
           </div>
 
-          <!-- Physical Visit Appointments -->
-          <div class="rounded-xl border border-[#E2E8F0] bg-white p-6">
-            <h3 class="text-sm font-bold text-slate-900">Physical Visit Appointments</h3>
-
-            <div
-              v-if="!ticketStore.appointments.length"
-              class="mt-3 rounded-lg border border-dashed border-[#E2E8F0] p-5 text-center text-xs text-slate-500"
-            >
-              No physical visit appointments scheduled for this ticket.
-            </div>
-
-            <ul v-else class="mt-4 space-y-3">
-              <li
-                v-for="appt in ticketStore.appointments"
-                :key="appt.id"
-                class="rounded-xl border border-[#E2E8F0] p-4"
-              >
-                <div class="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div class="flex items-center gap-2">
-                      <span class="font-mono text-xs font-bold text-slate-900">
-                        {{ appt.appointment_date }} · {{ String(appt.start_time).slice(0, 5) }}
-                        <template v-if="appt.end_time">
-                          – {{ String(appt.end_time).slice(0, 5) }}
-                        </template>
-                      </span>
-                      <AppointmentStatusBadge :status="appt.status" />
-                    </div>
-                    <p v-if="appt.service_location" class="mt-1.5 text-xs text-slate-700">
-                      {{ appt.service_location.city }}, {{ appt.service_location.sub_city }} —
-                      {{ appt.service_location.address }}
-                    </p>
-                    <p v-if="appt.notes" class="mt-1 text-xs text-slate-500">{{ appt.notes }}</p>
-                  </div>
-
-                  <div
-                    v-if="!['completed', 'cancelled'].includes(appt.status)"
-                    class="flex flex-wrap gap-2"
-                  >
-                    <button
-                      v-if="appt.status !== 'confirmed'"
-                      type="button"
-                      :disabled="updatingAppt"
-                      class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-                      @click="confirmAppointment(appt)"
-                    >
-                      Confirm Visit
-                    </button>
-                    <button
-                      type="button"
-                      :disabled="updatingAppt"
-                      class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-100"
-                      @click="openNoteAction(appt, 'rescheduled')"
-                    >
-                      Request Reschedule
-                    </button>
-                    <button
-                      type="button"
-                      :disabled="updatingAppt"
-                      class="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
-                      @click="openNoteAction(appt, 'cancelled')"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              </li>
-            </ul>
+          <!-- Attachments Card -->
+          <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <TicketAttachmentsSection
+              :ticket-id="ticket.id"
+              :ticket-status="ticket.status"
+            />
           </div>
 
-          <!-- Public Comments & Attachments -->
-          <TicketCommentsSection
-            :ticket-id="ticket.id"
-            :ticket-status="ticket.status"
-            :allow-internal-toggle="false"
-          />
-
-          <TicketAttachmentsSection
-            :ticket-id="ticket.id"
-            :ticket-status="ticket.status"
-          />
-
-          <!-- Status History -->
-          <div class="rounded-xl border border-[#E2E8F0] bg-white p-6">
-            <h3 class="text-sm font-bold text-slate-900">Status History</h3>
-            <ul class="mt-3 space-y-2.5">
-              <li
-                v-for="item in ticket.histories"
-                :key="item.id"
-                class="flex items-start justify-between gap-3 rounded-lg border border-[#E2E8F0] px-4 py-2.5 text-xs"
-              >
-                <div>
-                  <span class="font-semibold uppercase text-slate-900">
-                    {{ item.old_status ? `${item.old_status} → ` : '' }}{{ item.new_status }}
-                  </span>
-                  <p v-if="item.note" class="mt-0.5 text-slate-600">{{ item.note }}</p>
-                </div>
-                <span class="font-mono text-[11px] text-slate-400">
-                  {{ formatDateTime(item.created_at) }}
-                </span>
-              </li>
-            </ul>
+          <!-- Public Comments Thread -->
+          <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <TicketCommentsSection
+              :ticket-id="ticket.id"
+              :ticket-status="ticket.status"
+              :allow-internal-toggle="false"
+            />
           </div>
         </div>
 
-        <!-- Side Summary -->
-        <aside class="space-y-4 lg:col-span-4">
-          <div class="rounded-xl border border-[#E2E8F0] bg-white p-5 text-xs">
-            <h3 class="font-bold uppercase tracking-wider text-slate-500">Assigned Specialist</h3>
-            <p class="mt-2 text-sm font-semibold text-slate-900">
-              {{ ticket.agent?.name || 'Awaiting Assignment' }}
-            </p>
-            <p v-if="ticket.agent?.agent_profile" class="mt-0.5 text-slate-600">
-              {{ ticket.agent.agent_profile.specialization_title }}
-            </p>
+        <!-- 35% Right Meta Sidebar -->
+        <aside class="space-y-5 lg:col-span-4">
+          <!-- Ticket Info & Assigned Agent Card -->
+          <div class="space-y-4 rounded-xl border border-slate-200 bg-white p-5 text-xs shadow-sm">
+            <h3 class="font-bold uppercase tracking-wider text-slate-500">Ticket Information</h3>
+
+            <div>
+              <p class="text-[11px] font-medium uppercase text-slate-400">Assigned Specialist</p>
+              <p class="mt-1 text-sm font-semibold text-slate-900">
+                {{ ticket.agent?.name || 'Awaiting Assignment' }}
+              </p>
+              <p v-if="ticket.agent?.agent_profile" class="mt-0.5 text-slate-600">
+                {{ ticket.agent.agent_profile.specialization_title }}
+              </p>
+              <a
+                v-if="ticket.agent?.phone"
+                :href="`tel:${ticket.agent.phone}`"
+                class="mt-1.5 inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-blue-600 hover:underline"
+              >
+                Call Specialist: {{ ticket.agent.phone }}
+              </a>
+            </div>
+
+            <div class="border-t border-slate-100 pt-3">
+              <p class="text-[11px] font-medium uppercase text-slate-400">Category</p>
+              <p class="mt-1 font-semibold text-slate-800">{{ ticket.category?.name || '—' }}</p>
+            </div>
+
+            <div class="border-t border-slate-100 pt-3">
+              <p class="text-[11px] font-medium uppercase text-slate-400">Support Method</p>
+              <p class="mt-1 text-sm font-semibold capitalize text-slate-900">
+                {{ ticket.support_method || 'Diagnosis Pending' }}
+              </p>
+              <p v-if="ticket.support_method_reason" class="mt-1 leading-relaxed text-slate-600">
+                {{ ticket.support_method_reason }}
+              </p>
+            </div>
           </div>
 
-          <div class="rounded-xl border border-[#E2E8F0] bg-white p-5 text-xs">
-            <h3 class="font-bold uppercase tracking-wider text-slate-500">Support Method</h3>
-            <p class="mt-2 text-sm font-semibold capitalize text-slate-900">
-              {{ ticket.support_method || 'Diagnosis Pending' }}
-            </p>
-            <p v-if="ticket.support_method_reason" class="mt-1 text-slate-600">
-              {{ ticket.support_method_reason }}
-            </p>
+          <!-- Physical Visit Appointments Card -->
+          <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Physical Visit Appointments
+            </h3>
+
+            <div
+              v-if="!ticketStore.appointments.length"
+              class="mt-3 rounded-lg border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500"
+            >
+              No physical visit appointments scheduled.
+            </div>
+
+            <ul v-else class="mt-3 space-y-3">
+              <li
+                v-for="appt in ticketStore.appointments"
+                :key="appt.id"
+                class="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5"
+              >
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="font-mono text-xs font-bold text-slate-900">
+                    {{ appt.appointment_date }} · {{ String(appt.start_time).slice(0, 5) }}
+                    <template v-if="appt.end_time">
+                      – {{ String(appt.end_time).slice(0, 5) }}
+                    </template>
+                  </span>
+                  <AppointmentStatusBadge :status="appt.status" />
+                </div>
+                <p v-if="appt.service_location" class="mt-1.5 text-xs text-slate-700">
+                  {{ appt.service_location.city }}, {{ appt.service_location.sub_city }} —
+                  {{ appt.service_location.address }}
+                </p>
+                <p v-if="appt.notes" class="mt-1 text-xs text-slate-500">{{ appt.notes }}</p>
+
+                <div
+                  v-if="!['completed', 'cancelled'].includes(appt.status)"
+                  class="mt-3 flex flex-wrap gap-1.5 border-t border-slate-200 pt-2.5"
+                >
+                  <button
+                    v-if="appt.status !== 'confirmed'"
+                    type="button"
+                    :disabled="updatingAppt"
+                    class="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                    @click="confirmAppointment(appt)"
+                  >
+                    Confirm
+                  </button>
+                  <button
+                    type="button"
+                    :disabled="updatingAppt"
+                    class="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-100"
+                    @click="openNoteAction(appt, 'rescheduled')"
+                  >
+                    Reschedule
+                  </button>
+                  <button
+                    type="button"
+                    :disabled="updatingAppt"
+                    class="rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                    @click="openNoteAction(appt, 'cancelled')"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Status History Timeline -->
+          <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Status History
+            </h3>
+            <ul class="mt-4 space-y-3 border-l-2 border-slate-200 pl-4">
+              <li
+                v-for="item in ticket.histories"
+                :key="item.id"
+                class="relative text-xs"
+              >
+                <span
+                  class="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-blue-600"
+                />
+                <p class="font-semibold uppercase text-slate-900">
+                  {{ item.old_status ? `${item.old_status} → ` : '' }}{{ item.new_status }}
+                </p>
+                <p v-if="item.note" class="mt-0.5 text-slate-600">{{ item.note }}</p>
+                <p class="mt-0.5 font-mono text-[10px] text-slate-400">
+                  {{ formatDateTime(item.created_at) }}
+                </p>
+              </li>
+            </ul>
           </div>
         </aside>
       </div>

@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import AppShell from '@/components/AppShell.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import Pagination from '@/components/Pagination.vue'
 import { useAdminManagementStore } from '@/stores/adminManagement'
 import { useToastStore } from '@/stores/toast'
@@ -163,14 +165,16 @@ onMounted(() => loadDepartments(1))
         </div>
       </div>
 
-      <div class="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white">
-        <div v-if="store.loading" class="p-8 text-center text-sm text-slate-500">
-          Loading departments...
-        </div>
+      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <LoadingSkeleton v-if="store.loading" variant="table" :rows="5" />
 
-        <div v-else-if="!store.departments.length" class="p-8 text-center text-sm text-slate-500">
-          No departments found.
-        </div>
+        <EmptyState
+          v-else-if="!store.departments.length"
+          title="No departments found"
+          description="Create an organizational department for internal employees and support staff."
+          action-label="+ Add Department"
+          @action="openCreateModal"
+        />
 
         <div v-else class="overflow-x-auto">
           <table class="min-w-full divide-y divide-[#E2E8F0] text-left text-sm">

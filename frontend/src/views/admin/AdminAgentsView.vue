@@ -1,9 +1,13 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import AppShell from '@/components/AppShell.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { useAdminAgentStore } from '@/stores/adminAgents'
 import { useToastStore } from '@/stores/toast'
 
+const route = useRoute()
 const store = useAdminAgentStore()
 const toast = useToastStore()
 
@@ -30,7 +34,25 @@ const isEditMode = computed(() => Boolean(editingAgentId.value))
 
 onMounted(async () => {
   await Promise.all([store.fetchCategories(), store.fetchAgents()])
+  if (route.query.create === '1') {
+    openCreateModal()
+  }
 })
+
+watch(
+  () => route.query.create,
+  (val) => {
+    if (val === '1') {
+      openCreateModal()
+    }
+  }
+)
+
+function agentInitials(name) {
+  const parts = String(name || 'AG').trim().split(/\s+/).filter(Boolean)
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+  return String(name || 'AG').slice(0, 2).toUpperCase()
+}
 
 function openCreateModal() {
   editingAgentId.value = null
@@ -147,7 +169,7 @@ function skillBadgeClass(level) {
     <div class="space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 class="text-xl font-bold text-slate-900">Agent Management</h2>
+          <h2 class="text-2xl font-semibold tracking-tight text-slate-900">Agent Management</h2>
           <p class="mt-0.5 text-sm text-slate-600">
             Manage support specialists, problem category capabilities, and active workloads.
           </p>
@@ -155,24 +177,26 @@ function skillBadgeClass(level) {
 
         <button
           type="button"
-          class="rounded-lg bg-[#2563EB] px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
+          class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
           @click="openCreateModal"
         >
           + Add Agent
         </button>
       </div>
 
-      <div class="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white">
-        <div v-if="store.loading" class="p-8 text-center text-sm text-slate-500">
-          Loading agents...
-        </div>
+      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <LoadingSkeleton v-if="store.loading" variant="table" :rows="5" />
 
-        <div v-else-if="!store.agents.length" class="p-8 text-center text-sm text-slate-500">
-          No agents found. Click "+ Add Agent" to onboard your first technician.
-        </div>
+        <EmptyState
+          v-else-if="!store.agents.length"
+          title="No support agents onboarded yet"
+          description="Add your first specialist with problem categories and workload capacity limits."
+          action-label="+ Add Agent"
+          @action="openCreateModal"
+        />
 
         <div v-else class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-[#E2E8F0] text-left text-sm">
+          <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
             <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
               <tr>
                 <th class="px-5 py-3.5">Agent</th>
@@ -183,12 +207,21 @@ function skillBadgeClass(level) {
                 <th class="px-5 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-[#E2E8F0] bg-white">
+            <tbody class="divide-y divide-slate-200 bg-white">
               <tr v-for="agent in store.agents" :key="agent.id" class="hover:bg-slate-50/70">
                 <td class="px-5 py-4">
-                  <p class="font-semibold text-slate-900">{{ agent.name }}</p>
-                  <p class="text-xs text-slate-500">{{ agent.email }}</p>
-                  <p class="font-mono text-[11px] text-slate-400">{{ agent.phone }}</p>
+                  <div class="flex items-center gap-3">
+                    <div
+                      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-600/10 font-mono text-xs font-bold text-blue-700 ring-1 ring-blue-200"
+                    >
+                      {{ agentInitials(agent.name) }}
+                    </div>
+                    <div>
+                      <p class="font-semibold text-slate-900">{{ agent.name }}</p>
+                      <p class="text-xs text-slate-500">{{ agent.email }}</p>
+                      <p class="font-mono text-[11px] text-slate-400">{{ agent.phone }}</p>
+                    </div>
+                  </div>
                 </td>
 
                 <td class="px-5 py-4">

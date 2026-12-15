@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import AppShell from '@/components/AppShell.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import Pagination from '@/components/Pagination.vue'
 import { useAdminManagementStore } from '@/stores/adminManagement'
 import { useToastStore } from '@/stores/toast'
@@ -164,14 +166,16 @@ onMounted(() => loadCategories(1))
         </div>
       </div>
 
-      <div class="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white">
-        <div v-if="store.loading" class="p-8 text-center text-sm text-slate-500">
-          Loading categories...
-        </div>
+      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <LoadingSkeleton v-if="store.loading" variant="table" :rows="5" />
 
-        <div v-else-if="!store.categories.length" class="p-8 text-center text-sm text-slate-500">
-          No categories found.
-        </div>
+        <EmptyState
+          v-else-if="!store.categories.length"
+          title="No categories found"
+          description="Add a technical problem category to organize incoming tickets and agent expertise."
+          action-label="+ Add Category"
+          @action="openCreateModal"
+        />
 
         <div v-else class="overflow-x-auto">
           <table class="min-w-full divide-y divide-[#E2E8F0] text-left text-sm">

@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import AppShell from '@/components/AppShell.vue'
 import AppointmentStatusBadge from '@/components/AppointmentStatusBadge.vue'
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import PaymentStatusBadge from '@/components/PaymentStatusBadge.vue'
 import PriorityBadge from '@/components/PriorityBadge.vue'
 import QuotationStatusBadge from '@/components/QuotationStatusBadge.vue'
@@ -413,12 +414,7 @@ function formatLocationLabel(loc) {
         </button>
       </div>
 
-      <div
-        v-if="loading"
-        class="rounded-xl border border-[#E2E8F0] bg-white p-10 text-center text-sm text-slate-500"
-      >
-        Loading ticket workspace...
-      </div>
+      <LoadingSkeleton v-if="loading" variant="cards" :rows="4" />
 
       <div
         v-else-if="loadError"
@@ -431,33 +427,35 @@ function formatLocationLabel(loc) {
         <!-- 65% Left Column -->
         <div class="space-y-5 lg:col-span-8">
           <!-- Ticket Header Card -->
-          <div class="rounded-xl border border-[#E2E8F0] bg-white p-6">
+          <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="font-mono text-xs font-bold text-[#2563EB]">
+              <span class="font-mono text-xs font-bold text-blue-600">
                 {{ ticket.ticket_number }}
               </span>
               <StatusBadge :status="ticket.status" />
               <PriorityBadge :priority="ticket.priority" />
               <PaymentStatusBadge :status="ticket.payment_status" />
               <span
-                class="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-[#2563EB]"
+                class="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700"
               >
                 {{ ticket.category?.name }}
               </span>
             </div>
 
-            <h2 class="mt-3 text-xl font-bold text-slate-900">{{ ticket.title }}</h2>
+            <h2 class="mt-3 text-2xl font-semibold tracking-tight text-slate-900">
+              {{ ticket.title }}
+            </h2>
           </div>
 
           <!-- Tab Navigation -->
-          <div class="rounded-xl border border-[#E2E8F0] bg-white">
-            <div class="flex flex-wrap border-b border-[#E2E8F0] px-4">
+          <div class="rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div class="flex flex-wrap border-b border-slate-200 px-4">
               <button
                 type="button"
                 class="flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition"
                 :class="
                   activeTab === 'overview'
-                    ? 'border-[#2563EB] text-[#2563EB]'
+                    ? 'border-blue-600 text-blue-600'
                     : 'border-transparent text-slate-600 hover:text-slate-900'
                 "
                 @click="activeTab = 'overview'"
@@ -474,7 +472,7 @@ function formatLocationLabel(loc) {
                 class="flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition"
                 :class="
                   activeTab === 'calls'
-                    ? 'border-[#2563EB] text-[#2563EB]'
+                    ? 'border-blue-600 text-blue-600'
                     : 'border-transparent text-slate-600 hover:text-slate-900'
                 "
                 @click="activeTab = 'calls'"
@@ -491,7 +489,7 @@ function formatLocationLabel(loc) {
                 class="flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition"
                 :class="
                   activeTab === 'quotations'
-                    ? 'border-[#2563EB] text-[#2563EB]'
+                    ? 'border-blue-600 text-blue-600'
                     : 'border-transparent text-slate-600 hover:text-slate-900'
                 "
                 @click="activeTab = 'quotations'"
@@ -507,25 +505,8 @@ function formatLocationLabel(loc) {
                 type="button"
                 class="flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition"
                 :class="
-                  activeTab === 'appointments'
-                    ? 'border-[#2563EB] text-[#2563EB]'
-                    : 'border-transparent text-slate-600 hover:text-slate-900'
-                "
-                @click="activeTab = 'appointments'"
-              >
-                Appointments
-                <span
-                  class="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700"
-                >
-                  {{ ticketStore.appointments.length }}
-                </span>
-              </button>
-              <button
-                type="button"
-                class="flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition"
-                :class="
                   activeTab === 'worklogs'
-                    ? 'border-[#2563EB] text-[#2563EB]'
+                    ? 'border-blue-600 text-blue-600'
                     : 'border-transparent text-slate-600 hover:text-slate-900'
                 "
                 @click="activeTab = 'worklogs'"
@@ -535,6 +516,23 @@ function formatLocationLabel(loc) {
                   class="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700"
                 >
                   {{ ticketStore.workLogs.length }}
+                </span>
+              </button>
+              <button
+                type="button"
+                class="flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition"
+                :class="
+                  activeTab === 'appointments'
+                    ? 'border-blue-600 text-blue-600'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                "
+                @click="activeTab = 'appointments'"
+              >
+                Appointments
+                <span
+                  class="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700"
+                >
+                  {{ ticketStore.appointments.length }}
                 </span>
               </button>
             </div>
@@ -1096,37 +1094,37 @@ function formatLocationLabel(loc) {
             <!-- Payment Gate Banner (Top of Sticky Panel) -->
             <div
               v-if="ticket.ticket_scope === 'internal'"
-              class="rounded-xl border border-blue-200 bg-blue-50/70 p-4"
+              class="rounded-xl border border-blue-200 border-l-4 border-l-blue-600 bg-blue-50/70 p-4 shadow-sm"
             >
               <div class="flex items-center justify-between gap-2">
-                <p class="text-xs font-bold uppercase tracking-wider text-[#2563EB]">
+                <p class="text-xs font-bold uppercase tracking-wider text-blue-700">
                   Payment Gate
                 </p>
                 <PaymentStatusBadge status="not_required" />
               </div>
               <p class="mt-1.5 text-xs font-medium text-slate-800">
-                Internal Ticket — No Payment Required
+                Internal Ticket — Free (No Payment Required)
               </p>
             </div>
 
             <div
               v-else-if="!ticket.is_payment_unlocked"
-              class="rounded-xl border border-amber-300 bg-amber-50 p-4"
+              class="rounded-xl border border-amber-200 border-l-4 border-l-amber-500 bg-amber-50 p-4 shadow-sm"
             >
               <div class="flex items-center justify-between gap-2">
                 <p class="text-xs font-bold uppercase tracking-wider text-amber-900">
-                  Payment Gate Locked
+                  Payment Locked
                 </p>
                 <PaymentStatusBadge :status="ticket.payment_status" />
               </div>
               <p class="mt-1.5 text-xs font-medium text-amber-900">
-                Payment Required — Work Locked Until Admin Verifies Payment
+                Awaiting Admin Verification Before Work Completion
               </p>
             </div>
 
             <div
               v-else
-              class="rounded-xl border border-emerald-200 bg-emerald-50 p-4"
+              class="rounded-xl border border-emerald-200 border-l-4 border-l-emerald-600 bg-emerald-50 p-4 shadow-sm"
             >
               <div class="flex items-center justify-between gap-2">
                 <p class="text-xs font-bold uppercase tracking-wider text-emerald-800">

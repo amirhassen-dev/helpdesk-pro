@@ -33,31 +33,48 @@ async function submitForgotPassword() {
 </script>
 
 <template>
-  <div class="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-4 py-10">
-    <div class="w-full max-w-md space-y-6">
+  <div class="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] px-4 py-10">
+    <div class="w-full max-w-[440px] space-y-6">
       <div class="text-center">
-        <div
-          class="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-[#2563EB] font-mono text-base font-bold text-white shadow-xs"
-        >
-          IT
+        <div class="inline-flex items-center gap-2.5">
+          <div
+            class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              class="h-5 w-5"
+              aria-hidden="true"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"
+              />
+            </svg>
+          </div>
+          <span class="text-xl font-bold tracking-tight text-slate-900">HelpDesk Pro</span>
         </div>
-        <h1 class="mt-4 text-2xl font-bold tracking-tight text-slate-900">Forgot Password</h1>
+        <h1 class="mt-4 text-2xl font-semibold tracking-tight text-slate-900">Forgot Password</h1>
         <p class="mt-1 text-sm text-slate-600">
-          Enter your email address and we will send you a password reset link.
+          Enter your email to receive a secure password reset link
         </p>
       </div>
 
-      <div class="rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-xs">
+      <div class="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
         <div
           v-if="successMessage"
-          class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800"
+          class="mb-5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-800"
         >
           {{ successMessage }}
         </div>
 
         <div
           v-if="errorMessage"
-          class="mb-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+          class="mb-5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
         >
           {{ errorMessage }}
         </div>
@@ -74,7 +91,7 @@ async function submitForgotPassword() {
               required
               autocomplete="email"
               placeholder="you@example.com"
-              class="mt-1.5 w-full rounded-lg border border-[#E2E8F0] px-3.5 py-2 text-sm text-slate-900 focus:border-[#2563EB] focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
+              class="mt-1.5 w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
             />
             <p v-if="fieldErrors.email" class="mt-1 text-xs text-red-600">
               {{ fieldErrors.email[0] }}
@@ -84,16 +101,15 @@ async function submitForgotPassword() {
           <button
             type="submit"
             :disabled="auth.loading"
-            class="w-full rounded-lg bg-[#2563EB] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
+            class="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-50"
           >
             {{ auth.loading ? 'Sending...' : 'Send Reset Link' }}
           </button>
         </form>
 
-        <p class="mt-5 text-center text-sm text-slate-600">
-          Remembered your password?
-          <RouterLink to="/login" class="font-semibold text-[#2563EB] hover:underline">
-            Back to Sign In
+        <p class="mt-6 text-center text-sm text-slate-600">
+          <RouterLink to="/login" class="font-semibold text-blue-600 hover:text-blue-700 hover:underline">
+            ← Back to Sign In
           </RouterLink>
         </p>
       </div>

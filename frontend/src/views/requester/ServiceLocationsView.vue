@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import AppShell from '@/components/AppShell.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { useServiceLocationStore } from '@/stores/serviceLocations'
 import { useToastStore } from '@/stores/toast'
 
@@ -98,7 +100,7 @@ async function removeLocation(loc) {
     <div class="space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 class="text-xl font-bold text-slate-900">Service Locations</h2>
+          <h2 class="text-2xl font-semibold tracking-tight text-slate-900">Service Locations</h2>
           <p class="mt-0.5 text-sm text-slate-600">
             Save your physical office or home addresses for onsite technician visits.
           </p>
@@ -106,32 +108,32 @@ async function removeLocation(loc) {
 
         <button
           type="button"
-          class="rounded-lg bg-[#2563EB] px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+          class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
           @click="openAddModal"
         >
           + Add Location
         </button>
       </div>
 
-      <div
-        v-if="store.loading"
-        class="rounded-xl border border-[#E2E8F0] bg-white p-8 text-center text-sm text-slate-500"
-      >
-        Loading saved locations...
-      </div>
+      <LoadingSkeleton v-if="store.loading" variant="cards" :rows="4" />
 
       <div
         v-else-if="!store.locations.length"
-        class="rounded-xl border border-[#E2E8F0] bg-white p-10 text-center text-sm text-slate-500"
+        class="rounded-xl border border-slate-200 bg-white shadow-sm"
       >
-        No saved service locations yet. Add an address so technicians can schedule physical visits.
+        <EmptyState
+          title="No saved service locations yet"
+          description="Add a physical office or home address so technicians can schedule onsite visits."
+          action-label="+ Add Location"
+          @action="openAddModal"
+        />
       </div>
 
       <div v-else class="grid gap-4 md:grid-cols-2">
         <div
           v-for="loc in store.locations"
           :key="loc.id"
-          class="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-5"
+          class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-slate-300"
         >
           <div>
             <div class="flex items-start justify-between gap-3">

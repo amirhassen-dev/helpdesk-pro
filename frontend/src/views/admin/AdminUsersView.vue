@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import AppShell from '@/components/AppShell.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import Pagination from '@/components/Pagination.vue'
 import { useAdminManagementStore } from '@/stores/adminManagement'
 import { useAuthStore } from '@/stores/auth'
@@ -267,14 +269,16 @@ onMounted(async () => {
       </div>
 
       <!-- Table -->
-      <div class="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white">
-        <div v-if="store.loading" class="p-8 text-center text-sm text-slate-500">
-          Loading users...
-        </div>
+      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <LoadingSkeleton v-if="store.loading" variant="table" :rows="6" />
 
-        <div v-else-if="!store.users.length" class="p-8 text-center text-sm text-slate-500">
-          No users match the selected filters.
-        </div>
+        <EmptyState
+          v-else-if="!store.users.length"
+          title="No users match the selected filters"
+          description="Reset your filter criteria or create a new user account."
+          action-label="+ Add User"
+          @action="openCreateModal"
+        />
 
         <div v-else class="overflow-x-auto">
           <table class="min-w-full divide-y divide-[#E2E8F0] text-left text-sm">

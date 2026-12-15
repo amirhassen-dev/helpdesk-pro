@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import AppShell from '@/components/AppShell.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import Pagination from '@/components/Pagination.vue'
 import { useAdminManagementStore } from '@/stores/adminManagement'
 import { useToastStore } from '@/stores/toast'
@@ -175,17 +177,16 @@ onMounted(() => loadOrganizations(1))
         </div>
       </div>
 
-      <div class="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white">
-        <div v-if="store.loading" class="p-8 text-center text-sm text-slate-500">
-          Loading customer organizations...
-        </div>
+      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <LoadingSkeleton v-if="store.loading" variant="table" :rows="5" />
 
-        <div
+        <EmptyState
           v-else-if="!store.organizations.length"
-          class="p-8 text-center text-sm text-slate-500"
-        >
-          No customer organizations found.
-        </div>
+          title="No customer organizations found"
+          description="Register B2B client organizations to group corporate customer requesters and tickets."
+          action-label="+ Add Organization"
+          @action="openCreateModal"
+        />
 
         <div v-else class="overflow-x-auto">
           <table class="min-w-full divide-y divide-[#E2E8F0] text-left text-sm">

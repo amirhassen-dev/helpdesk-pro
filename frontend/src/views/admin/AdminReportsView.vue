@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import AppShell from '@/components/AppShell.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { useAdminReportStore } from '@/stores/adminReports'
 import { useToastStore } from '@/stores/toast'
 
@@ -65,14 +67,16 @@ onMounted(loadReports)
       <!-- Top Toolbar -->
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 class="text-xl font-bold text-slate-900">Analytics Reports &amp; CSV Export</h2>
+          <h2 class="text-2xl font-semibold tracking-tight text-slate-900">
+            Analytics Reports &amp; CSV Export
+          </h2>
           <p class="mt-0.5 text-sm text-slate-600">
             Track ticket volume, engineering performance, and verified revenue over any date range.
           </p>
         </div>
 
         <form
-          class="flex flex-wrap items-end gap-2 rounded-xl border border-[#E2E8F0] bg-white p-3"
+          class="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm"
           @submit.prevent="loadReports"
         >
           <div>
@@ -149,12 +153,7 @@ onMounted(loadReports)
         </button>
       </div>
 
-      <div
-        v-if="store.loading && !store.reports"
-        class="rounded-xl border border-[#E2E8F0] bg-white p-10 text-center text-sm text-slate-500"
-      >
-        Generating reports...
-      </div>
+      <LoadingSkeleton v-if="store.loading && !store.reports" variant="kpis" :rows="4" />
 
       <template v-else-if="store.reports">
         <!-- Tab 1: Ticket Volume -->
@@ -256,18 +255,20 @@ onMounted(loadReports)
         <!-- Tab 2: Agent Performance -->
         <div
           v-else-if="activeTab === 'agents'"
-          class="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white"
+          class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
         >
-          <div class="border-b border-[#E2E8F0] px-6 py-4">
-            <h3 class="text-sm font-bold text-slate-900">Agent Performance Leaderboard</h3>
+          <div class="border-b border-slate-200 px-6 py-4">
+            <h3 class="text-base font-semibold text-slate-900">Agent Performance Leaderboard</h3>
             <p class="mt-0.5 text-xs text-slate-500">
               Assigned tickets, resolutions, average turnaround hours, and logged work time.
             </p>
           </div>
 
-          <div v-if="!agentRows.length" class="p-8 text-center text-sm text-slate-500">
-            No active agents found.
-          </div>
+          <EmptyState
+            v-if="!agentRows.length"
+            title="No active agents in report period"
+            description="Assign and resolve tickets with active support specialists to view metrics here."
+          />
 
           <div v-else class="overflow-x-auto">
             <table class="min-w-full divide-y divide-[#E2E8F0] text-left text-sm">

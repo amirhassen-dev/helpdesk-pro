@@ -9,9 +9,9 @@ const config = computed(() => {
   const map = {
     not_required: {
       label: 'Not Required (Internal)',
-      cls: 'bg-slate-100 text-slate-700 ring-slate-200',
+      cls: 'bg-blue-50/70 text-slate-700 ring-blue-200/80',
     },
-    unpaid: { label: 'Unpaid', cls: 'bg-slate-100 text-slate-700 ring-slate-300' },
+    unpaid: { label: 'Unpaid', cls: 'bg-slate-100 text-slate-700 ring-slate-200' },
     pending_verification: {
       label: 'Pending Verification',
       cls: 'bg-amber-50 text-amber-800 ring-amber-200',
