@@ -6,6 +6,8 @@ use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -155,5 +157,57 @@ class PasswordResetTest extends TestCase
             'password_confirmation' => 'new-secure-password-456',
         ])->assertStatus(422)
             ->assertJsonValidationErrors(['email']);
+    }
+
+    public function test_local_log_mailer_writes_clean_single_line_to_password_resets_log(): void
+    {
+        Mail::fake();
+
+        $originalStoragePath = $this->app->storagePath();
+        $originalEnv = $this->app['env'];
+        $originalMailer = config('mail.default');
+        $tempStoragePath = sys_get_temp_dir().DIRECTORY_SEPARATOR.'helpdesk_reset_log_'.uniqid();
+        File::ensureDirectoryExists($tempStoragePath.DIRECTORY_SEPARATOR.'logs');
+
+        try {
+            $this->app->useStoragePath($tempStoragePath);
+
+            $user = User::factory()->create([
+                'email' => 'logtest@example.com',
+                'is_active' => true,
+            ]);
+
+            // Production should never write local reset log files.
+            $this->app['env'] = 'production';
+            config(['mail.default' => 'log']);
+
+            $this->postJson('/api/v1/auth/forgot-password', [
+                'email' => 'logtest@example.com',
+            ])->assertOk();
+
+            $resetLogPath = $tempStoragePath.DIRECTORY_SEPARATOR.'logs'.DIRECTORY_SEPARATOR.'password_resets.log';
+            $this->assertFileDoesNotExist($resetLogPath);
+
+            // Local + log mailer writes a single clean line with the Vue reset URL.
+            $this->app['env'] = 'local';
+            config(['mail.default' => 'log']);
+
+            $this->postJson('/api/v1/auth/forgot-password', [
+                'email' => 'logtest@example.com',
+            ])->assertOk();
+
+            $this->assertFileExists($resetLogPath);
+            $lines = file($resetLogPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+            $this->assertCount(1, $lines);
+            $this->assertMatchesRegularExpression(
+                '/^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] logtest@example\.com => http:\/\/localhost:5173\/reset-password\?token=[^&]+&email=logtest%40example\.com$/',
+                $lines[0]
+            );
+        } finally {
+            $this->app->useStoragePath($originalStoragePath);
+            $this->app['env'] = $originalEnv;
+            config(['mail.default' => $originalMailer]);
+            File::deleteDirectory($tempStoragePath);
+        }
     }
 }
