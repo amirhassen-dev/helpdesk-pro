@@ -128,6 +128,8 @@ DB_DATABASE=helpdesk_db
 DB_USERNAME=root
 DB_PASSWORD=
 
+SESSION_IDLE_TIMEOUT_MINUTES=5
+
 MAIL_MAILER=log
 ```
 
@@ -151,19 +153,15 @@ Open the application at `http://localhost:5173`.
 
 ---
 
-## Seeded Demo Accounts
+## Master Seeded Account & Production Data
 
-All seeded demo users share the default password **`password`**:
+`php artisan migrate --seed` executes `MasterDataSeeder`, provisioning only clean master data (zero fake tickets, agents, payments, or organizations):
 
-| Role | Scope | Name | Email | Specialty / Context |
-| --- | --- | --- | --- | --- |
-| **Admin** | Internal | System Administrator | `admin@helpdesk.local` | Full platform, dispatch, approval & finance control |
-| **Agent** | Internal | Dawit Bekele | `dawit.net@helpdesk.local` | Network Technician (`senior`, Network / Internet) |
-| **Agent** | Internal | Sara Tadesse | `sara.hw@helpdesk.local` | Hardware & Printer Specialist (`mid`, Hardware / Printer) |
-| **Agent** | Internal | Abel Girma | `abel.sw@helpdesk.local` | Software & Account Support (`junior`, Software / Email & Account) |
-| **Requester** | Internal | Mekdes Alemu | `employee@helpdesk.local` | Finance & Accounting employee (free internal tickets) |
-| **Requester** | External | Yohannes Kebede | `individual@customer.local` | Individual customer (Bole saved location) |
-| **Requester** | External | Hanna Tesfaye | `company@abyssinia.local` | Abyssinia Trading PLC corporate contact |
+- **Super Admin:** `admin@helpdesk.com` / Password: `Admin@12345` (`+251911000001`, role `admin`, scope `internal`)
+- **7 Active Categories:** `Hardware`, `Software`, `Network`, `Internet`, `Printer`, `Account & Email`, `Other`
+- **4 Active Departments:** `IT`, `Finance`, `Human Resources`, `Administration`
+
+*(An optional `DemoDataSeeder` exists separately in `backend/database/seeders/DemoDataSeeder.php` and is not called by `DatabaseSeeder`.)*
 
 ---
 

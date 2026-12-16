@@ -52,6 +52,8 @@ return [
 
     'expiration' => null,
 
+    'idle_timeout_minutes' => (int) env('SESSION_IDLE_TIMEOUT_MINUTES', 5),
+
     /*
     |--------------------------------------------------------------------------
     | Token Prefix

@@ -34,15 +34,26 @@ export function setupApiInterceptors({ router, authStore, notificationStore, toa
 
       if (status === 401 && !isAuthCredentialAction) {
         const hadToken = Boolean(localStorage.getItem('auth_token') || authStore?.token)
+        const errorCode = error.response?.data?.code
+        const isIdleTimeout = errorCode === 'SESSION_IDLE_TIMEOUT'
+
         authStore?.clearAuth()
         notificationStore?.reset()
 
-        const currentName = router?.currentRoute?.value?.name
-        if (currentName && currentName !== 'login') {
-          router.replace({ name: 'login' })
+        if (isIdleTimeout) {
+          localStorage.setItem('helpdesk_logout_reason', 'idle_timeout')
         }
 
-        if (hadToken) {
+        const currentName = router?.currentRoute?.value?.name
+        if (currentName && currentName !== 'login') {
+          router.replace(
+            isIdleTimeout
+              ? { name: 'login', query: { reason: 'idle_timeout' } }
+              : { name: 'login' }
+          )
+        }
+
+        if (hadToken && !isIdleTimeout && !error.config?.skipSessionExpiredToast) {
           toastStore?.show('Your session has expired. Please sign in again.', 'error')
         }
       } else if (status === 403 && !requestUrl.includes('/auth/login')) {

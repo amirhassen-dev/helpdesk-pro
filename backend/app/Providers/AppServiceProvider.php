@@ -7,9 +7,12 @@ use App\Policies\TicketPolicy;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\Events\TokenAuthenticated;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -27,6 +30,17 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(Ticket::class, TicketPolicy::class);
+
+        // Capture Sanctum token activity timestamp before Guard refreshes last_used_at
+        Event::listen(TokenAuthenticated::class, function (TokenAuthenticated $event): void {
+            $token = $event->token;
+            if ($token instanceof PersonalAccessToken) {
+                request()->attributes->set(
+                    'sanctum_token_last_activity',
+                    $token->last_used_at ?? $token->created_at
+                );
+            }
+        });
 
         // Route password reset links directly to the Vue 3 SPA instead of the backend host
         ResetPassword::createUrlUsing(function (object $notifiable, string $token): string {

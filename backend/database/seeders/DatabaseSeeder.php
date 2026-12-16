@@ -10,16 +10,12 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * Seed the application's database in strict parent-before-child order.
+     * Seed only clean production-ready master data (no demo tickets/users/payments).
      */
     public function run(): void
     {
         $this->call([
-            DepartmentSeeder::class,
-            CustomerOrganizationSeeder::class,
-            CategorySeeder::class,
-            UserSeeder::class,
-            SampleWorkflowSeeder::class,
+            MasterDataSeeder::class,
         ]);
     }
 }

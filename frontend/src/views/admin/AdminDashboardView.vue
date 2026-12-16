@@ -265,7 +265,13 @@ onMounted(() => {
               <span class="font-mono text-xs text-slate-500">{{ kpis.total_tickets ?? 0 }} total</span>
             </div>
 
-            <div class="mt-5 space-y-3">
+            <EmptyState
+              v-if="(kpis.total_tickets ?? 0) === 0"
+              title="No tickets submitted yet"
+              description="Status distribution bars will populate automatically as tickets are created."
+            />
+
+            <div v-else class="mt-5 space-y-3">
               <div v-for="row in statusChartRows" :key="row.status" class="space-y-1">
                 <div class="flex items-center justify-between text-xs">
                   <span class="font-medium capitalize text-slate-700">{{ row.label }}</span>
@@ -295,9 +301,9 @@ onMounted(() => {
             </div>
 
             <EmptyState
-              v-if="donutSlices.length === 0"
-              title="No categories configured"
-              description="Add problem categories to organize ticket demand."
+              v-if="donutSlices.length === 0 || categoryTotal === 0"
+              title="No ticket data to chart yet"
+              description="Category breakdown will display here once tickets are logged."
             />
 
             <div v-else class="mt-5 grid items-center gap-6 sm:grid-cols-12">

@@ -1,10 +1,11 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import PasswordInput from '@/components/PasswordInput.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
+const route = useRoute()
 const router = useRouter()
 
 const form = reactive({
@@ -15,6 +16,8 @@ const form = reactive({
 
 const errorMessage = ref('')
 const fieldErrors = ref({})
+
+const isIdleTimeout = computed(() => route.query.reason === 'idle_timeout')
 
 onMounted(() => {
   const rememberedEmail = localStorage.getItem('helpdesk_remembered_email')
@@ -40,11 +43,6 @@ async function submitLogin() {
     errorMessage.value = res?.data?.message || 'Unable to sign in. Please verify your details.'
     fieldErrors.value = res?.data?.errors || {}
   }
-}
-
-function fillDemoAccount(email) {
-  form.email = email
-  form.password = 'password'
 }
 </script>
 
@@ -83,6 +81,27 @@ function fillDemoAccount(email) {
 
       <!-- Auth Card -->
       <div class="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
+        <!-- Idle Timeout Banner -->
+        <div
+          v-if="isIdleTimeout && !errorMessage"
+          class="mb-5 flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-3 text-xs font-medium text-amber-900"
+          role="alert"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            class="mt-0.5 h-4 w-4 shrink-0 text-amber-600"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+          </svg>
+          <span>You were automatically signed out after 5 minutes of inactivity.</span>
+        </div>
+
         <div
           v-if="errorMessage"
           class="mb-5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
@@ -155,43 +174,6 @@ function fillDemoAccount(email) {
             Create an account
           </RouterLink>
         </p>
-      </div>
-
-      <!-- Seeded Demo Switcher -->
-      <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <p class="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-          Demo Accounts · Password: password
-        </p>
-        <div class="mt-2.5 grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition hover:border-blue-200 hover:bg-blue-50/60"
-            @click="fillDemoAccount('admin@helpdesk.local')"
-          >
-            Admin
-          </button>
-          <button
-            type="button"
-            class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition hover:border-blue-200 hover:bg-blue-50/60"
-            @click="fillDemoAccount('dawit.net@helpdesk.local')"
-          >
-            Agent (Network)
-          </button>
-          <button
-            type="button"
-            class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition hover:border-blue-200 hover:bg-blue-50/60"
-            @click="fillDemoAccount('individual@customer.local')"
-          >
-            Customer (Individual)
-          </button>
-          <button
-            type="button"
-            class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition hover:border-blue-200 hover:bg-blue-50/60"
-            @click="fillDemoAccount('company@abyssinia.local')"
-          >
-            Customer (Company)
-          </button>
-        </div>
       </div>
     </div>
   </div>

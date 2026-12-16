@@ -154,4 +154,52 @@ class AuthAndRoleTest extends TestCase
             ->getJson('/api/v1/auth/me')
             ->assertUnauthorized();
     }
+
+    public function test_sanctum_token_expires_after_five_minutes_of_inactivity_and_slides_when_active(): void
+    {
+        $user = User::factory()->create([
+            'is_active' => true,
+        ]);
+
+        // Active token (idle 4 minutes < 5 minutes limit) should remain valid and refresh last_used_at.
+        $activeNewToken = $user->createToken('active-spa');
+        $activeTokenModel = $activeNewToken->accessToken;
+        $activeTokenModel->forceFill([
+            'last_used_at' => now()->subMinutes(4),
+        ])->save();
+
+        $this->withToken($activeNewToken->plainTextToken)
+            ->getJson('/api/v1/auth/me')
+            ->assertOk()
+            ->assertJsonPath('user.id', $user->id);
+
+        $activeTokenModel->refresh();
+        $this->assertTrue($activeTokenModel->last_used_at->greaterThan(now()->subMinute()));
+
+        $this->app['auth']->forgetGuards();
+
+        // Idle token (>= 5 minutes) must return 401 SESSION_IDLE_TIMEOUT and revoke the token.
+        $idleNewToken = $user->createToken('idle-spa');
+        $idleTokenModel = $idleNewToken->accessToken;
+        $idleTokenModel->forceFill([
+            'last_used_at' => now()->subMinutes(5)->subSecond(),
+        ])->save();
+
+        $this->withToken($idleNewToken->plainTextToken)
+            ->getJson('/api/v1/auth/me')
+            ->assertUnauthorized()
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('code', 'SESSION_IDLE_TIMEOUT')
+            ->assertJsonPath('message', 'Session expired due to 5 minutes of inactivity. Please sign in again.');
+
+        $this->assertDatabaseMissing('personal_access_tokens', [
+            'id' => $idleTokenModel->id,
+        ]);
+
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken($idleNewToken->plainTextToken)
+            ->getJson('/api/v1/auth/me')
+            ->assertUnauthorized();
+    }
 }

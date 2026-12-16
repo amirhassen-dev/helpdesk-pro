@@ -25,6 +25,8 @@ export const useAuthStore = defineStore('auth', () => {
     initialized.value = true
     if (newToken) {
       localStorage.setItem('auth_token', newToken)
+      localStorage.setItem('helpdesk_last_activity_at', String(Date.now()))
+      localStorage.removeItem('helpdesk_logout_reason')
     } else {
       localStorage.removeItem('auth_token')
     }
@@ -35,6 +37,7 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = null
     initialized.value = true
     localStorage.removeItem('auth_token')
+    localStorage.removeItem('helpdesk_last_activity_at')
   }
 
   async function register(payload) {
@@ -79,11 +82,11 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function logout() {
+  async function logout(options = {}) {
     loading.value = true
     try {
       if (token.value) {
-        await api.post('/auth/logout')
+        await api.post('/auth/logout', {}, { skipSessionExpiredToast: Boolean(options.silent) })
       }
     } catch {
       // Ignore network/token errors during logout cleanup

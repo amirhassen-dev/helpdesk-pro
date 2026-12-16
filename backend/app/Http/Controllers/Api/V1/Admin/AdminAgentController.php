@@ -53,7 +53,8 @@ class AdminAgentController extends Controller
 
         $agent = DB::transaction(function () use ($data): User {
             $departmentId = $data['department_id']
-                ?? Department::where('name', 'IT Infrastructure')->value('id');
+                ?? Department::whereIn('name', ['IT', 'IT Infrastructure'])->value('id')
+                ?? Department::value('id');
 
             $user = User::create([
                 'name' => $data['name'],

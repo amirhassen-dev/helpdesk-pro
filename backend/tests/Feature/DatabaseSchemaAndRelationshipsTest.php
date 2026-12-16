@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\Department;
 use App\Models\Payment;
 use App\Models\ServiceQuotation;
 use App\Models\Ticket;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
@@ -48,7 +50,7 @@ class DatabaseSchemaAndRelationshipsTest extends TestCase
 
     public function test_seeders_and_eloquent_relationships_work_end_to_end(): void
     {
-        $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoDataSeeder::class);
 
         // User <-> AgentProfile & Categories (Many-to-Many)
         $networkAgent = User::where('email', 'dawit.net@helpdesk.local')->firstOrFail();
@@ -88,7 +90,7 @@ class DatabaseSchemaAndRelationshipsTest extends TestCase
 
     public function test_soft_deletes_work_on_users_tickets_and_payments(): void
     {
-        $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoDataSeeder::class);
 
         $ticket = Ticket::where('ticket_number', 'TKT-2026-0002')->firstOrFail();
         $payment = $ticket->latestPayment;
@@ -105,5 +107,22 @@ class DatabaseSchemaAndRelationshipsTest extends TestCase
         $this->assertNotNull(Payment::withTrashed()->find($payment->id));
         $this->assertNotNull(Ticket::withTrashed()->find($ticket->id));
         $this->assertNotNull(User::withTrashed()->find($user->id));
+    }
+
+    public function test_master_data_seeder_seeds_only_admin_categories_and_departments(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertSame(1, User::count());
+        $this->assertDatabaseHas('users', [
+            'email' => 'admin@helpdesk.com',
+            'role' => 'admin',
+            'user_type' => 'internal',
+            'is_active' => true,
+        ]);
+        $this->assertSame(7, Category::count());
+        $this->assertSame(4, Department::count());
+        $this->assertSame(0, Ticket::count());
+        $this->assertSame(0, Payment::count());
     }
 }

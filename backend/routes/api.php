@@ -46,13 +46,13 @@ Route::prefix('v1')->group(function () {
         Route::post('/reset-password', [AuthController::class, 'resetPassword'])
             ->middleware('throttle:password-reset');
 
-        Route::middleware(['auth:sanctum', 'active'])->group(function () {
+        Route::middleware(['auth:sanctum', 'idle.timeout', 'active'])->group(function () {
             Route::post('/logout', [AuthController::class, 'logout']);
             Route::get('/me', [AuthController::class, 'me']);
         });
     });
 
-    Route::middleware(['auth:sanctum', 'active'])->group(function () {
+    Route::middleware(['auth:sanctum', 'idle.timeout', 'active'])->group(function () {
         // Active categories for ticket creation & filters
         Route::get('/categories', [CategoryController::class, 'activeIndex']);
 

@@ -137,7 +137,7 @@ async function submitRegister() {
               v-model="form.name"
               type="text"
               required
-              placeholder="Abebe Bikila"
+              placeholder="Enter your full name"
               class="mt-1.5 w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
             />
             <p v-if="fieldErrors.name" class="mt-1 text-xs text-red-600">
@@ -203,7 +203,7 @@ async function submitRegister() {
                   v-model="form.organization_name"
                   type="text"
                   :required="form.customer_type === 'company'"
-                  placeholder="Ethio Logistics PLC"
+                  placeholder="Organization PLC"
                   class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
                 />
                 <p v-if="fieldErrors.organization_name" class="mt-1 text-xs text-red-600">
@@ -219,7 +219,7 @@ async function submitRegister() {
                   id="org-address"
                   v-model="form.organization_address"
                   type="text"
-                  placeholder="Bole Road, Addis Ababa"
+                  placeholder="Street address, city"
                   class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
                 />
               </div>

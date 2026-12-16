@@ -347,7 +347,7 @@ function skillBadgeClass(level) {
                 v-model="form.name"
                 type="text"
                 required
-                placeholder="Dawit Bekele"
+                placeholder="Enter full name"
                 class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
               />
               <p v-if="fieldErrors.name" class="mt-1 text-xs text-red-600">
@@ -361,7 +361,7 @@ function skillBadgeClass(level) {
                 v-model="form.email"
                 type="email"
                 required
-                placeholder="agent@helpdesk.local"
+                placeholder="agent@company.com"
                 class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
               />
               <p v-if="fieldErrors.email" class="mt-1 text-xs text-red-600">
@@ -375,7 +375,7 @@ function skillBadgeClass(level) {
                 v-model="form.phone"
                 type="tel"
                 required
-                placeholder="+251911000101"
+                placeholder="+2519..."
                 class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
               />
               <p v-if="fieldErrors.phone" class="mt-1 text-xs text-red-600">
