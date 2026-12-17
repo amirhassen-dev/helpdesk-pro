@@ -2,11 +2,15 @@
 
 namespace App\Http\Requests\Admin;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\Http\Requests\BaseApiFormRequest;
 use Illuminate\Validation\Rule;
 
-class UpdateCategoryRequest extends FormRequest
+class UpdateCategoryRequest extends BaseApiFormRequest
 {
+    protected array $singleLineTextFields = ['name'];
+
+    protected array $multiLineTextFields = ['description'];
+
     public function authorize(): bool
     {
         return true;
@@ -20,8 +24,14 @@ class UpdateCategoryRequest extends FormRequest
         $categoryId = (int) $this->route('id');
 
         return [
-            'name' => ['required', 'string', 'max:255', Rule::unique('categories', 'name')->ignore($categoryId)],
-            'description' => ['nullable', 'string'],
+            'name' => [
+                'required',
+                'string',
+                'min:2',
+                'max:100',
+                Rule::unique('categories', 'name')->ignore($categoryId),
+            ],
+            'description' => ['nullable', 'string', 'max:1000'],
             'is_active' => ['nullable', 'boolean'],
         ];
     }

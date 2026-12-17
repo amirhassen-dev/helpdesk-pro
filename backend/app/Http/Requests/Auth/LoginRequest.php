@@ -2,10 +2,14 @@
 
 namespace App\Http\Requests\Auth;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\Http\Requests\BaseApiFormRequest;
 
-class LoginRequest extends FormRequest
+class LoginRequest extends BaseApiFormRequest
 {
+    protected array $emailFields = ['email'];
+
+    protected array $singleLineTextFields = ['device_name'];
+
     public function authorize(): bool
     {
         return true;
@@ -17,7 +21,7 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email'],
+            'email' => ['required', 'string', 'lowercase', 'email:rfc', 'max:190'],
             'password' => ['required', 'string'],
             'device_name' => ['nullable', 'string', 'max:100'],
         ];

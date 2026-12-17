@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useTicketStore } from '@/stores/tickets'
 import { useToastStore } from '@/stores/toast'
+import { validateUploadFile } from '@/utils/validation'
 
 const props = defineProps({
   ticketId: { type: Number, required: true },
@@ -25,8 +26,19 @@ function canDelete(attachment) {
 
 async function handleFiles(file) {
   if (!file || isClosed.value) return
-  uploading.value = true
   errorMessage.value = ''
+
+  const fileErr = validateUploadFile(file, {
+    required: true,
+    allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'txt'],
+    label: 'Attachment',
+  })
+  if (fileErr) {
+    errorMessage.value = fileErr
+    return
+  }
+
+  uploading.value = true
   try {
     await ticketStore.uploadAttachment(props.ticketId, file)
     toast.show(`Uploaded ${file.name}.`)

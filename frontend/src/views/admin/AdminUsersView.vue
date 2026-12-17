@@ -4,9 +4,21 @@ import AppShell from '@/components/AppShell.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import Pagination from '@/components/Pagination.vue'
+import PasswordInput from '@/components/PasswordInput.vue'
+import PasswordRequirementsHint from '@/components/PasswordRequirementsHint.vue'
 import { useAdminManagementStore } from '@/stores/adminManagement'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
+import {
+  collectFieldErrors,
+  normalizePhoneNumber,
+  sanitizeEmail,
+  sanitizeSingleLine,
+  validateEmail,
+  validatePersonName,
+  validatePhoneNumber,
+  validateStrongPassword,
+} from '@/utils/validation'
 
 const store = useAdminManagementStore()
 const auth = useAuthStore()
@@ -31,6 +43,7 @@ const form = reactive({
   email: '',
   phone: '',
   password: '',
+  password_confirmation: '',
   role: 'requester',
   user_type: 'internal',
   department_id: '',
@@ -97,6 +110,7 @@ function openCreateModal() {
     email: '',
     phone: '',
     password: '',
+    password_confirmation: '',
     role: 'requester',
     user_type: 'internal',
     department_id: '',
@@ -115,6 +129,7 @@ function openEditModal(user) {
     email: user.email,
     phone: user.phone || '',
     password: '',
+    password_confirmation: '',
     role: user.role,
     user_type: user.user_type,
     department_id: user.department_id || '',
@@ -125,14 +140,31 @@ function openEditModal(user) {
 }
 
 async function submitForm() {
-  saving.value = true
   formError.value = ''
   fieldErrors.value = {}
 
+  const validation = collectFieldErrors({
+    name: validatePersonName(form.name, 'Full name'),
+    email: validateEmail(form.email, { required: true, label: 'Email' }),
+    phone: validatePhoneNumber(form.phone, { required: true, label: 'Phone number' }),
+    password: validateStrongPassword(form.password, {
+      required: !isEditMode.value,
+      confirmation: form.password_confirmation,
+      checkConfirmation: !isEditMode.value,
+    }),
+  })
+  if (!validation.valid) {
+    formError.value = 'Please correct the highlighted errors.'
+    fieldErrors.value = validation.errors
+    return
+  }
+
+  saving.value = true
+
   const payload = {
-    name: form.name,
-    email: form.email,
-    phone: form.phone,
+    name: sanitizeSingleLine(form.name),
+    email: sanitizeEmail(form.email),
+    phone: normalizePhoneNumber(form.phone),
     role: form.role,
     user_type: form.user_type,
     department_id: form.user_type === 'internal' && form.department_id ? Number(form.department_id) : null,
@@ -145,6 +177,9 @@ async function submitForm() {
 
   if (form.password) {
     payload.password = form.password
+    if (!isEditMode.value) {
+      payload.password_confirmation = form.password_confirmation
+    }
   }
 
   try {
@@ -389,7 +424,7 @@ onMounted(async () => {
           </button>
         </div>
 
-        <form class="mt-5 space-y-4" @submit.prevent="submitForm">
+        <form class="mt-5 space-y-4" novalidate @submit.prevent="submitForm">
           <div
             v-if="formError"
             class="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700"
@@ -442,16 +477,33 @@ onMounted(async () => {
               <label class="block text-xs font-medium text-slate-700">
                 Password {{ isEditMode ? '(leave blank to keep)' : '*' }}
               </label>
-              <input
+              <PasswordInput
                 v-model="form.password"
-                type="password"
-                :required="!isEditMode"
                 minlength="8"
-                class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
+                maxlength="64"
+                autocomplete="new-password"
+                placeholder="Min 8 chars, mixed case, number & symbol"
+                class="mt-1"
+              />
+              <PasswordRequirementsHint
+                v-if="!isEditMode || form.password"
+                :password="form.password"
               />
               <p v-if="fieldErrors.password" class="mt-1 text-xs text-red-600">
                 {{ fieldErrors.password[0] }}
               </p>
+            </div>
+
+            <div v-if="!isEditMode">
+              <label class="block text-xs font-medium text-slate-700">Confirm Password *</label>
+              <PasswordInput
+                v-model="form.password_confirmation"
+                minlength="8"
+                maxlength="64"
+                autocomplete="new-password"
+                placeholder="Repeat password"
+                class="mt-1"
+              />
             </div>
 
             <div>

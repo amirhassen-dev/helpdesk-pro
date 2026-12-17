@@ -2,12 +2,14 @@
 
 namespace App\Http\Requests\Quotations;
 
+use App\Http\Requests\BaseApiFormRequest;
 use App\Models\ServiceQuotation;
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-class CustomerRespondQuotationRequest extends FormRequest
+class CustomerRespondQuotationRequest extends BaseApiFormRequest
 {
+    protected array $multiLineTextFields = ['note'];
+
     public function authorize(): bool
     {
         $quotation = ServiceQuotation::with('ticket')->find($this->route('id'));
@@ -29,7 +31,7 @@ class CustomerRespondQuotationRequest extends FormRequest
     {
         return [
             'action' => ['required', Rule::in(['approve', 'reject'])],
-            'note' => ['nullable', 'string', 'max:2000'],
+            'note' => ['nullable', 'string', 'max:1000'],
         ];
     }
 }

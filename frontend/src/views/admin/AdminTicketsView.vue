@@ -13,6 +13,7 @@ import TicketDetailModal from '@/components/TicketDetailModal.vue'
 import { useAdminAgentStore } from '@/stores/adminAgents'
 import { useTicketStore } from '@/stores/tickets'
 import { useToastStore } from '@/stores/toast'
+import { sanitizeMultiLine, validateTextLength } from '@/utils/validation'
 
 const route = useRoute()
 const ticketStore = useTicketStore()
@@ -90,13 +91,25 @@ async function openAssignModal(ticket) {
 
 async function confirmAssignment() {
   if (!selectedAgentId.value || !assignModalTicket.value) return
-  assigning.value = true
   assignError.value = ''
+
+  const noteErr = validateTextLength(assignNote.value, {
+    required: false,
+    max: 1000,
+    multiline: true,
+    label: 'Assignment note',
+  })
+  if (noteErr) {
+    assignError.value = noteErr
+    return
+  }
+
+  assigning.value = true
 
   try {
     const res = await ticketStore.assignTicket(assignModalTicket.value.id, {
       agent_id: selectedAgentId.value,
-      note: assignNote.value || null,
+      note: sanitizeMultiLine(assignNote.value) || null,
     })
     toast.show(
       `${assignModalTicket.value.ticket_number} assigned to ${res.data?.agent?.name || 'Agent'}.`

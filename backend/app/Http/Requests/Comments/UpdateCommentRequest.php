@@ -2,11 +2,13 @@
 
 namespace App\Http\Requests\Comments;
 
+use App\Http\Requests\BaseApiFormRequest;
 use App\Models\Comment;
-use Illuminate\Foundation\Http\FormRequest;
 
-class UpdateCommentRequest extends FormRequest
+class UpdateCommentRequest extends BaseApiFormRequest
 {
+    protected array $multiLineTextFields = ['message'];
+
     public function authorize(): bool
     {
         $comment = Comment::find($this->route('id'));
@@ -26,7 +28,7 @@ class UpdateCommentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'message' => ['required', 'string', 'max:5000'],
+            'message' => ['required', 'string', 'min:1', 'max:2000'],
         ];
     }
 }

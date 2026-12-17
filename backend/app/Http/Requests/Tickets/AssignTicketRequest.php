@@ -2,11 +2,13 @@
 
 namespace App\Http\Requests\Tickets;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\Http\Requests\BaseApiFormRequest;
 use Illuminate\Validation\Rule;
 
-class AssignTicketRequest extends FormRequest
+class AssignTicketRequest extends BaseApiFormRequest
 {
+    protected array $multiLineTextFields = ['note'];
+
     public function authorize(): bool
     {
         return true;

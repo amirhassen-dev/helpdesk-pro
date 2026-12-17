@@ -6,6 +6,16 @@ import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import Pagination from '@/components/Pagination.vue'
 import { useAdminManagementStore } from '@/stores/adminManagement'
 import { useToastStore } from '@/stores/toast'
+import {
+  collectFieldErrors,
+  normalizePhoneNumber,
+  sanitizeEmail,
+  sanitizeMultiLine,
+  sanitizeSingleLine,
+  validateEmail,
+  validatePhoneNumber,
+  validateTextLength,
+} from '@/utils/validation'
 
 const store = useAdminManagementStore()
 const toast = useToastStore()
@@ -82,15 +92,38 @@ function openEditModal(org) {
 }
 
 async function submitForm() {
-  saving.value = true
   formError.value = ''
   fieldErrors.value = {}
+
+  const validation = collectFieldErrors({
+    organization_name: validateTextLength(form.organization_name, {
+      required: true,
+      min: 2,
+      max: 180,
+      label: 'Organization name',
+    }),
+    contact_email: validateEmail(form.contact_email, { required: false, label: 'Contact email' }),
+    contact_phone: validatePhoneNumber(form.contact_phone, { required: false, label: 'Contact phone' }),
+    address: validateTextLength(form.address, {
+      required: false,
+      max: 500,
+      multiline: true,
+      label: 'Address',
+    }),
+  })
+  if (!validation.valid) {
+    formError.value = 'Please correct the highlighted errors.'
+    fieldErrors.value = validation.errors
+    return
+  }
+
+  saving.value = true
   try {
     const payload = {
-      organization_name: form.organization_name,
-      contact_email: form.contact_email || null,
-      contact_phone: form.contact_phone || null,
-      address: form.address || null,
+      organization_name: sanitizeSingleLine(form.organization_name),
+      contact_email: sanitizeEmail(form.contact_email) || null,
+      contact_phone: normalizePhoneNumber(form.contact_phone) || null,
+      address: sanitizeMultiLine(form.address) || null,
       is_active: Boolean(form.is_active),
     }
     if (isEditMode.value) {
@@ -280,7 +313,7 @@ onMounted(() => loadOrganizations(1))
           </button>
         </div>
 
-        <form class="mt-4 space-y-4" @submit.prevent="submitForm">
+        <form class="mt-4 space-y-4" novalidate @submit.prevent="submitForm">
           <div
             v-if="formError"
             class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
@@ -309,6 +342,9 @@ onMounted(() => loadOrganizations(1))
                 type="email"
                 class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
               />
+              <p v-if="fieldErrors.contact_email" class="mt-1 text-xs text-red-600">
+                {{ fieldErrors.contact_email[0] }}
+              </p>
             </div>
 
             <div>
@@ -316,8 +352,12 @@ onMounted(() => loadOrganizations(1))
               <input
                 v-model="form.contact_phone"
                 type="text"
+                placeholder="+25111... or +2519..."
                 class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 font-mono text-sm focus:border-[#2563EB] focus:outline-none"
               />
+              <p v-if="fieldErrors.contact_phone" class="mt-1 text-xs text-red-600">
+                {{ fieldErrors.contact_phone[0] }}
+              </p>
             </div>
           </div>
 
@@ -326,8 +366,12 @@ onMounted(() => loadOrganizations(1))
             <textarea
               v-model="form.address"
               rows="2"
+              maxlength="500"
               class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
             />
+            <p v-if="fieldErrors.address" class="mt-1 text-xs text-red-600">
+              {{ fieldErrors.address[0] }}
+            </p>
           </div>
 
           <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700">

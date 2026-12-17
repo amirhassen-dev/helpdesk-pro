@@ -7,6 +7,7 @@ import Pagination from '@/components/Pagination.vue'
 import QuotationStatusBadge from '@/components/QuotationStatusBadge.vue'
 import { useQuotationPaymentStore } from '@/stores/quotationsPayments'
 import { useToastStore } from '@/stores/toast'
+import { sanitizeMultiLine, validateTextLength } from '@/utils/validation'
 
 const qpStore = useQuotationPaymentStore()
 const toast = useToastStore()
@@ -51,13 +52,32 @@ function openReviewDrawer(q) {
 
 async function handleDecision(action) {
   if (!reviewQuotation.value) return
-  submitting.value = true
   actionError.value = ''
+
+  const discountVal = Number(discountOverride.value || 0)
+  const subtotal = Number(reviewQuotation.value.subtotal || 0)
+  if (discountVal < 0 || discountVal > subtotal) {
+    actionError.value = 'Discount must be between 0 and the quotation subtotal.'
+    return
+  }
+
+  const noteErr = validateTextLength(adminNote.value, {
+    required: false,
+    max: 1000,
+    multiline: true,
+    label: 'Admin note',
+  })
+  if (noteErr) {
+    actionError.value = noteErr
+    return
+  }
+
+  submitting.value = true
   try {
     await qpStore.adminApproveQuotation(reviewQuotation.value.id, {
       action,
-      discount: Number(discountOverride.value || 0),
-      note: adminNote.value || null,
+      discount: discountVal,
+      note: sanitizeMultiLine(adminNote.value) || null,
     })
     toast.show(
       action === 'approve'

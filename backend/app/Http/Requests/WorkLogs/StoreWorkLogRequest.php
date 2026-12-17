@@ -2,12 +2,14 @@
 
 namespace App\Http\Requests\WorkLogs;
 
+use App\Http\Requests\BaseApiFormRequest;
 use App\Models\Ticket;
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-class StoreWorkLogRequest extends FormRequest
+class StoreWorkLogRequest extends BaseApiFormRequest
 {
+    protected array $multiLineTextFields = ['work_description'];
+
     public function authorize(): bool
     {
         $ticket = Ticket::find($this->route('id'));
@@ -24,7 +26,7 @@ class StoreWorkLogRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'work_description' => ['required', 'string', 'max:5000'],
+            'work_description' => ['required', 'string', 'min:5', 'max:1000'],
             'work_type' => ['required', Rule::in(['remote', 'physical', 'investigation'])],
             'time_spent_minutes' => ['required', 'integer', 'min:1', 'max:1440'],
         ];

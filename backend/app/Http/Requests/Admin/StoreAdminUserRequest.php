@@ -2,12 +2,20 @@
 
 namespace App\Http\Requests\Admin;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\Http\Requests\BaseApiFormRequest;
+use App\Rules\ValidPersonName;
+use App\Rules\ValidPhoneNumber;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
-class StoreAdminUserRequest extends FormRequest
+class StoreAdminUserRequest extends BaseApiFormRequest
 {
+    protected array $emailFields = ['email'];
+
+    protected array $phoneFields = ['phone'];
+
+    protected array $singleLineTextFields = ['name'];
+
     public function authorize(): bool
     {
         return true;
@@ -19,16 +27,24 @@ class StoreAdminUserRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'phone' => ['required', 'string', 'max:30'],
-            'password' => ['required', 'string', 'min:8'],
+            'name' => ['required', 'string', 'min:2', 'max:100', new ValidPersonName()],
+            'email' => ['required', 'string', 'lowercase', 'email:rfc', 'max:190', 'unique:users,email'],
+            'phone' => ['required', 'string', new ValidPhoneNumber()],
+            'password' => ['required', 'string', 'min:8', 'max:64', 'confirmed', $this->strongPasswordRule()],
             'role' => ['required', Rule::in(['requester', 'agent', 'admin'])],
             'user_type' => ['required', Rule::in(['internal', 'external'])],
             'department_id' => ['nullable', 'integer', 'exists:departments,id'],
             'customer_organization_id' => ['nullable', 'integer', 'exists:customer_organizations,id'],
             'is_active' => ['nullable', 'boolean'],
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return $this->passwordValidationMessages();
     }
 
     public function after(): array

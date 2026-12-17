@@ -16,8 +16,8 @@ class AuthAndRoleMiddlewareTest extends TestCase
         $this->postJson('/api/v1/auth/register', [
             'name' => 'Test Customer',
             'email' => 'missingphone@example.com',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
+            'password' => 'StrongPass123!',
+            'password_confirmation' => 'StrongPass123!',
             'customer_type' => 'individual',
         ])->assertStatus(422)
             ->assertJsonValidationErrors(['phone']);
@@ -27,8 +27,8 @@ class AuthAndRoleMiddlewareTest extends TestCase
             'name' => 'Abebe Bikila',
             'email' => 'abebe@example.com',
             'phone' => '+251911223344',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
+            'password' => 'StrongPass123!',
+            'password_confirmation' => 'StrongPass123!',
             'customer_type' => 'individual',
             'role' => 'admin',
             'user_type' => 'internal',
@@ -55,8 +55,8 @@ class AuthAndRoleMiddlewareTest extends TestCase
             'name' => 'Selamawit Tesfaye',
             'email' => 'selam@ethiologistics.com',
             'phone' => '+251911556677',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
+            'password' => 'StrongPass123!',
+            'password_confirmation' => 'StrongPass123!',
             'customer_type' => 'company',
             'organization_name' => 'Ethio Logistics PLC',
             'organization_email' => 'contact@ethiologistics.com',

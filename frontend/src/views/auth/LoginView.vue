@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import PasswordInput from '@/components/PasswordInput.vue'
 import { useAuthStore } from '@/stores/auth'
+import { collectFieldErrors, sanitizeEmail, validateEmail } from '@/utils/validation'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -30,13 +31,25 @@ onMounted(() => {
 async function submitLogin() {
   errorMessage.value = ''
   fieldErrors.value = {}
+
+  const cleanedEmail = sanitizeEmail(form.email)
+  const validation = collectFieldErrors({
+    email: validateEmail(cleanedEmail, { required: true, label: 'Email' }),
+    password: form.password ? null : 'Password is required.',
+  })
+  if (!validation.valid) {
+    errorMessage.value = 'Please correct the highlighted errors.'
+    fieldErrors.value = validation.errors
+    return
+  }
+
   try {
     if (form.remember) {
-      localStorage.setItem('helpdesk_remembered_email', form.email)
+      localStorage.setItem('helpdesk_remembered_email', cleanedEmail)
     } else {
       localStorage.removeItem('helpdesk_remembered_email')
     }
-    await auth.login({ email: form.email, password: form.password })
+    await auth.login({ email: cleanedEmail, password: form.password })
     router.push(auth.homeRoute)
   } catch (err) {
     const res = err.response
@@ -109,7 +122,7 @@ async function submitLogin() {
           {{ errorMessage }}
         </div>
 
-        <form class="space-y-4" @submit.prevent="submitLogin">
+        <form class="space-y-4" novalidate @submit.prevent="submitLogin">
           <div>
             <label for="email" class="block text-sm font-medium text-slate-700">Email Address</label>
             <input

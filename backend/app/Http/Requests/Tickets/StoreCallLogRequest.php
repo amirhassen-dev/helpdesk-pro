@@ -2,11 +2,18 @@
 
 namespace App\Http\Requests\Tickets;
 
+use App\Http\Requests\BaseApiFormRequest;
 use App\Models\Ticket;
-use Illuminate\Foundation\Http\FormRequest;
+use App\Rules\ValidPhoneNumber;
 
-class StoreCallLogRequest extends FormRequest
+class StoreCallLogRequest extends BaseApiFormRequest
 {
+    protected array $phoneFields = ['phone_number'];
+
+    protected array $singleLineTextFields = ['call_purpose'];
+
+    protected array $multiLineTextFields = ['call_summary'];
+
     public function authorize(): bool
     {
         $ticket = Ticket::find($this->route('id'));
@@ -23,9 +30,9 @@ class StoreCallLogRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'phone_number' => ['required', 'string', 'max:30'],
-            'call_purpose' => ['required', 'string', 'max:100'],
-            'call_summary' => ['required', 'string', 'max:5000'],
+            'phone_number' => ['required', 'string', new ValidPhoneNumber()],
+            'call_purpose' => ['required', 'string', 'min:3', 'max:100'],
+            'call_summary' => ['required', 'string', 'min:5', 'max:1000'],
             'called_at' => ['nullable', 'date'],
         ];
     }

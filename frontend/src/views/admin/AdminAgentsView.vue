@@ -4,8 +4,21 @@ import { useRoute } from 'vue-router'
 import AppShell from '@/components/AppShell.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
+import PasswordInput from '@/components/PasswordInput.vue'
+import PasswordRequirementsHint from '@/components/PasswordRequirementsHint.vue'
 import { useAdminAgentStore } from '@/stores/adminAgents'
 import { useToastStore } from '@/stores/toast'
+import {
+  collectFieldErrors,
+  normalizePhoneNumber,
+  sanitizeEmail,
+  sanitizeSingleLine,
+  validateEmail,
+  validatePersonName,
+  validatePhoneNumber,
+  validateStrongPassword,
+  validateTextLength,
+} from '@/utils/validation'
 
 const route = useRoute()
 const store = useAdminAgentStore()
@@ -93,17 +106,45 @@ function openEditModal(agent) {
 }
 
 async function submitForm() {
-  saving.value = true
   formError.value = ''
   fieldErrors.value = {}
 
+  const maxCap = Number(form.max_active_tickets)
+  const validation = collectFieldErrors({
+    name: validatePersonName(form.name, 'Full name'),
+    email: validateEmail(form.email, { required: true, label: 'Email' }),
+    phone: validatePhoneNumber(form.phone, { required: true, label: 'Phone number' }),
+    password: validateStrongPassword(form.password, { required: !isEditMode.value }),
+    specialization_title: validateTextLength(form.specialization_title, {
+      required: true,
+      min: 3,
+      max: 100,
+      label: 'Specialization title',
+    }),
+    max_active_tickets:
+      Number.isInteger(maxCap) && maxCap >= 1 && maxCap <= 50
+        ? null
+        : 'Max active tickets must be between 1 and 50.',
+    category_ids:
+      Array.isArray(form.category_ids) && form.category_ids.length >= 1
+        ? null
+        : 'Please select at least one active problem category.',
+  })
+  if (!validation.valid) {
+    formError.value = 'Please correct the highlighted errors.'
+    fieldErrors.value = validation.errors
+    return
+  }
+
+  saving.value = true
+
   const payload = {
-    name: form.name,
-    email: form.email,
-    phone: form.phone,
-    specialization_title: form.specialization_title,
+    name: sanitizeSingleLine(form.name),
+    email: sanitizeEmail(form.email),
+    phone: normalizePhoneNumber(form.phone),
+    specialization_title: sanitizeSingleLine(form.specialization_title),
     skill_level: form.skill_level,
-    max_active_tickets: Number(form.max_active_tickets),
+    max_active_tickets: maxCap,
     is_available: Boolean(form.is_available),
     category_ids: form.category_ids,
   }
@@ -332,7 +373,7 @@ function skillBadgeClass(level) {
           </button>
         </div>
 
-        <form class="space-y-4 p-6" @submit.prevent="submitForm">
+        <form class="space-y-4 p-6" novalidate @submit.prevent="submitForm">
           <div
             v-if="formError"
             class="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
@@ -387,13 +428,17 @@ function skillBadgeClass(level) {
               <label class="block text-xs font-medium text-slate-700">
                 {{ isEditMode ? 'Password (leave blank to keep)' : 'Password *' }}
               </label>
-              <input
+              <PasswordInput
                 v-model="form.password"
-                type="password"
-                :required="!isEditMode"
                 minlength="8"
-                placeholder="Min 8 characters"
-                class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
+                maxlength="64"
+                autocomplete="new-password"
+                placeholder="Min 8 chars, mixed case, number & symbol"
+                class="mt-1"
+              />
+              <PasswordRequirementsHint
+                v-if="!isEditMode || form.password"
+                :password="form.password"
               />
               <p v-if="fieldErrors.password" class="mt-1 text-xs text-red-600">
                 {{ fieldErrors.password[0] }}
@@ -436,10 +481,13 @@ function skillBadgeClass(level) {
                 v-model="form.max_active_tickets"
                 type="number"
                 min="1"
-                max="100"
+                max="50"
                 required
                 class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
               />
+              <p v-if="fieldErrors.max_active_tickets" class="mt-1 text-xs text-red-600">
+                {{ fieldErrors.max_active_tickets[0] }}
+              </p>
             </div>
           </div>
 

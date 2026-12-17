@@ -2,13 +2,17 @@
 
 namespace App\Http\Requests\Appointments;
 
+use App\Http\Requests\BaseApiFormRequest;
 use App\Models\ServiceLocation;
 use App\Models\Ticket;
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
-class StoreAppointmentRequest extends FormRequest
+class StoreAppointmentRequest extends BaseApiFormRequest
 {
+    protected array $singleLineTextFields = ['start_time', 'end_time'];
+
+    protected array $multiLineTextFields = ['notes'];
+
     public function authorize(): bool
     {
         $ticket = Ticket::find($this->route('id'));
@@ -27,9 +31,9 @@ class StoreAppointmentRequest extends FormRequest
         return [
             'service_location_id' => ['required', 'integer', 'exists:service_locations,id'],
             'appointment_date' => ['required', 'date', 'after_or_equal:today'],
-            'start_time' => ['required', 'regex:/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/'],
-            'end_time' => ['nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/'],
-            'notes' => ['nullable', 'string', 'max:2000'],
+            'start_time' => ['required', 'date_format:H:i'],
+            'end_time' => ['nullable', 'date_format:H:i', 'after:start_time'],
+            'notes' => ['nullable', 'string', 'max:1000'],
         ];
     }
 
@@ -48,12 +52,6 @@ class StoreAppointmentRequest extends FormRequest
                             'Selected service location does not belong to this ticket requester.'
                         );
                     }
-                }
-
-                $startTime = $this->input('start_time');
-                $endTime = $this->input('end_time');
-                if ($startTime && $endTime && strtotime($endTime) <= strtotime($startTime)) {
-                    $validator->errors()->add('end_time', 'End time must be after start time.');
                 }
             },
         ];

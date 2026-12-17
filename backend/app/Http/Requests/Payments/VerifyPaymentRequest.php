@@ -2,11 +2,13 @@
 
 namespace App\Http\Requests\Payments;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\Http\Requests\BaseApiFormRequest;
 use Illuminate\Validation\Rule;
 
-class VerifyPaymentRequest extends FormRequest
+class VerifyPaymentRequest extends BaseApiFormRequest
 {
+    protected array $multiLineTextFields = ['rejection_reason'];
+
     public function authorize(): bool
     {
         return true;
@@ -19,7 +21,7 @@ class VerifyPaymentRequest extends FormRequest
     {
         return [
             'action' => ['required', Rule::in(['verify', 'reject'])],
-            'rejection_reason' => ['required_if:action,reject', 'nullable', 'string', 'max:1000'],
+            'rejection_reason' => ['required_if:action,reject', 'nullable', 'string', 'min:5', 'max:1000'],
         ];
     }
 

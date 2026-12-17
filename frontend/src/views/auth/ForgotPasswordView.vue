@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { collectFieldErrors, sanitizeEmail, validateEmail } from '@/utils/validation'
 
 const auth = useAuthStore()
 
@@ -15,8 +16,18 @@ async function submitForgotPassword() {
   errorMessage.value = ''
   fieldErrors.value = {}
 
+  const cleanedEmail = sanitizeEmail(email.value)
+  const validation = collectFieldErrors({
+    email: validateEmail(cleanedEmail, { required: true, label: 'Email' }),
+  })
+  if (!validation.valid) {
+    errorMessage.value = 'Please correct the highlighted errors.'
+    fieldErrors.value = validation.errors
+    return
+  }
+
   try {
-    const data = await auth.forgotPassword(email.value)
+    const data = await auth.forgotPassword(cleanedEmail)
     successMessage.value =
       data.message ||
       'If an account matching that email exists, a password reset link has been sent.'
@@ -79,7 +90,7 @@ async function submitForgotPassword() {
           {{ errorMessage }}
         </div>
 
-        <form class="space-y-4" @submit.prevent="submitForgotPassword">
+        <form class="space-y-4" novalidate @submit.prevent="submitForgotPassword">
           <div>
             <label for="forgot-email" class="block text-sm font-medium text-slate-700">
               Email Address

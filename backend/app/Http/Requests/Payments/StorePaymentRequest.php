@@ -2,12 +2,14 @@
 
 namespace App\Http\Requests\Payments;
 
+use App\Http\Requests\BaseApiFormRequest;
 use App\Models\Ticket;
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-class StorePaymentRequest extends FormRequest
+class StorePaymentRequest extends BaseApiFormRequest
 {
+    protected array $singleLineTextFields = ['transaction_reference'];
+
     public function authorize(): bool
     {
         $ticket = Ticket::find($this->route('id'));
@@ -29,7 +31,14 @@ class StorePaymentRequest extends FormRequest
     {
         return [
             'payment_method' => ['required', Rule::in(['cash', 'bank_transfer', 'telebirr', 'online'])],
-            'transaction_reference' => ['required_unless:payment_method,cash', 'nullable', 'string', 'max:255'],
+            'transaction_reference' => [
+                'required_unless:payment_method,cash',
+                'nullable',
+                'string',
+                'min:4',
+                'max:100',
+                'regex:/^[A-Za-z0-9\-_\/]+$/',
+            ],
             'proof_file' => [
                 'required_if:payment_method,bank_transfer,telebirr',
                 'nullable',
@@ -47,6 +56,7 @@ class StorePaymentRequest extends FormRequest
     {
         return [
             'transaction_reference.required_unless' => 'Transaction reference is required for this payment method.',
+            'transaction_reference.regex' => 'Transaction reference may only contain letters, numbers, hyphens, underscores, and slashes.',
             'proof_file.required_if' => 'Proof of payment file (JPG, PNG, or PDF) is required for Bank Transfer and Telebirr.',
             'proof_file.max' => 'Proof file size must not exceed 5MB.',
         ];

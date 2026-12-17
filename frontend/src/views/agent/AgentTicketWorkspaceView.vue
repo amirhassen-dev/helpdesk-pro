@@ -15,6 +15,14 @@ import { useNotificationStore } from '@/stores/notificationStore'
 import { useQuotationPaymentStore } from '@/stores/quotationsPayments'
 import { useTicketStore } from '@/stores/tickets'
 import { useToastStore } from '@/stores/toast'
+import {
+  collectFieldErrors,
+  normalizePhoneNumber,
+  sanitizeMultiLine,
+  sanitizeSingleLine,
+  validatePhoneNumber,
+  validateTextLength,
+} from '@/utils/validation'
 
 const route = useRoute()
 const ticketStore = useTicketStore()
@@ -176,31 +184,67 @@ function openCallModal() {
 }
 
 async function submitCallLog() {
-  savingCall.value = true
   callError.value = ''
+  const validation = collectFieldErrors({
+    phone_number: validatePhoneNumber(callForm.phone_number, { required: true, label: 'Phone number' }),
+    call_purpose: validateTextLength(callForm.call_purpose, {
+      required: true,
+      min: 3,
+      max: 100,
+      label: 'Call purpose',
+    }),
+    call_summary: validateTextLength(callForm.call_summary, {
+      required: true,
+      min: 5,
+      max: 1000,
+      multiline: true,
+      label: 'Call summary',
+    }),
+  })
+  if (!validation.valid) {
+    callError.value = validation.firstError
+    return
+  }
+
+  savingCall.value = true
   try {
     await ticketStore.createCallLog(ticketId.value, {
-      phone_number: callForm.phone_number,
-      call_purpose: callForm.call_purpose,
-      call_summary: callForm.call_summary,
+      phone_number: normalizePhoneNumber(callForm.phone_number),
+      call_purpose: sanitizeSingleLine(callForm.call_purpose),
+      call_summary: sanitizeMultiLine(callForm.call_summary),
       called_at: callForm.called_at || null,
     })
     toast.show('Phone call logged successfully.')
     callModalOpen.value = false
   } catch (err) {
-    callError.value = err.response?.data?.message || 'Failed to log phone call.'
+    callError.value =
+      err.response?.data?.errors
+        ? Object.values(err.response.data.errors).flat()[0]
+        : err.response?.data?.message || 'Failed to log phone call.'
   } finally {
     savingCall.value = false
   }
 }
 
 async function submitDiagnosis() {
-  savingDiagnosis.value = true
   diagnosisError.value = ''
+  const errMsg = validateTextLength(diagnosisForm.support_method_reason, {
+    required: true,
+    min: 10,
+    max: 1000,
+    multiline: true,
+    label: 'Diagnosis reason',
+  })
+  if (errMsg) {
+    diagnosisError.value = errMsg
+    return
+  }
+
+  savingDiagnosis.value = true
   try {
     await ticketStore.saveDiagnosis(ticketId.value, {
       support_method: diagnosisForm.support_method,
-      support_method_reason: diagnosisForm.support_method_reason,
+      support_method_reason: sanitizeMultiLine(diagnosisForm.support_method_reason),
     })
     toast.show('Diagnosis and support method saved.')
   } catch (err) {
@@ -213,16 +257,47 @@ async function submitDiagnosis() {
   }
 }
 
+function validateAppointmentPayload(data) {
+  const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/
+  if (!data.service_location_id) return 'Please select a service location.'
+  if (!data.appointment_date || data.appointment_date < todayStr) {
+    return 'Appointment date must be today or a future date.'
+  }
+  if (!timePattern.test(String(data.start_time || ''))) {
+    return 'Start time must use HH:MM format.'
+  }
+  if (data.end_time) {
+    if (!timePattern.test(String(data.end_time))) {
+      return 'End time must use HH:MM format.'
+    }
+    if (data.end_time <= data.start_time) {
+      return 'End time must be after start time.'
+    }
+  }
+  return validateTextLength(data.notes, {
+    required: false,
+    max: 1000,
+    multiline: true,
+    label: 'Appointment notes',
+  })
+}
+
 async function submitAppointment() {
-  savingAppointment.value = true
   appointmentError.value = ''
+  const errMsg = validateAppointmentPayload(appointmentForm)
+  if (errMsg) {
+    appointmentError.value = errMsg
+    return
+  }
+
+  savingAppointment.value = true
   try {
     await ticketStore.createAppointment(ticketId.value, {
       service_location_id: Number(appointmentForm.service_location_id),
       appointment_date: appointmentForm.appointment_date,
       start_time: appointmentForm.start_time,
       end_time: appointmentForm.end_time || null,
-      notes: appointmentForm.notes || null,
+      notes: sanitizeMultiLine(appointmentForm.notes) || null,
     })
     appointmentForm.notes = ''
     toast.show('Physical visit appointment scheduled.')
@@ -247,6 +322,12 @@ function openRescheduleModal(appt) {
 
 async function submitReschedule() {
   if (!editingAppointment.value) return
+  const errMsg = validateAppointmentPayload(editApptForm)
+  if (errMsg) {
+    toast.show(errMsg, 'error')
+    return
+  }
+
   savingAppointment.value = true
   try {
     await ticketStore.updateAppointment(editingAppointment.value.id, ticketId.value, {
@@ -254,7 +335,7 @@ async function submitReschedule() {
       appointment_date: editApptForm.appointment_date,
       start_time: editApptForm.start_time,
       end_time: editApptForm.end_time || null,
-      notes: editApptForm.notes || null,
+      notes: sanitizeMultiLine(editApptForm.notes) || null,
     })
     toast.show('Appointment rescheduled.')
     editingAppointment.value = null
@@ -293,15 +374,56 @@ function startRevisedQuotation() {
 }
 
 async function submitQuotation() {
-  savingQuotation.value = true
   quotationError.value = ''
+
+  if (!quotationForm.items.length || quotationForm.items.length > 50) {
+    quotationError.value = 'Quotation must have between 1 and 50 line items.'
+    return
+  }
+
+  for (let i = 0; i < quotationForm.items.length; i += 1) {
+    const item = quotationForm.items[i]
+    const descErr = validateTextLength(item.description, {
+      required: true,
+      min: 2,
+      max: 255,
+      label: `Item #${i + 1} description`,
+    })
+    if (descErr) {
+      quotationError.value = descErr
+      return
+    }
+    const qty = Number(item.quantity)
+    const price = Number(item.unit_price)
+    if (!Number.isFinite(qty) || qty < 1 || qty > 1000) {
+      quotationError.value = `Item #${i + 1} quantity must be between 1 and 1000.`
+      return
+    }
+    if (!Number.isFinite(price) || price < 0 || price > 10000000) {
+      quotationError.value = `Item #${i + 1} unit price must be between 0 and 10,000,000.`
+      return
+    }
+  }
+
+  const discountVal = Number(quotationForm.discount || 0)
+  if (discountVal < 0 || discountVal > quotationSubtotal.value) {
+    quotationError.value = 'Discount cannot exceed the calculated quotation subtotal.'
+    return
+  }
+
+  if (!quotationForm.valid_until || quotationForm.valid_until < todayStr) {
+    quotationError.value = 'Valid until date must be today or a future date.'
+    return
+  }
+
+  savingQuotation.value = true
   try {
     await qpStore.createQuotation(ticketId.value, {
-      discount: Number(quotationForm.discount || 0),
+      discount: discountVal,
       valid_until: quotationForm.valid_until,
       items: quotationForm.items.map((item) => ({
         item_type: item.item_type,
-        description: item.description,
+        description: sanitizeSingleLine(item.description),
         quantity: Number(item.quantity),
         unit_price: Number(item.unit_price),
       })),
@@ -319,32 +441,73 @@ async function submitQuotation() {
 }
 
 async function submitResolution() {
-  resolving.value = true
   resolveError.value = ''
+  const validation = collectFieldErrors({
+    root_cause: validateTextLength(resolveForm.root_cause, {
+      required: true,
+      min: 10,
+      max: 2000,
+      multiline: true,
+      label: 'Root cause',
+    }),
+    resolution_notes: validateTextLength(resolveForm.resolution_notes, {
+      required: true,
+      min: 10,
+      max: 2000,
+      multiline: true,
+      label: 'Resolution notes',
+    }),
+  })
+  if (!validation.valid) {
+    resolveError.value = validation.firstError
+    return
+  }
+
+  resolving.value = true
   try {
-    await ticketStore.resolveTicket(ticketId.value, { ...resolveForm })
+    await ticketStore.resolveTicket(ticketId.value, {
+      root_cause: sanitizeMultiLine(resolveForm.root_cause),
+      resolution_notes: sanitizeMultiLine(resolveForm.resolution_notes),
+    })
     toast.show('Ticket marked as resolved.')
     notificationStore.fetchNotifications()
   } catch (err) {
-    resolveError.value = err.response?.data?.message || 'Unable to resolve ticket.'
+    const errors = err.response?.data?.errors
+    resolveError.value =
+      (errors ? Object.values(errors).flat()[0] : null) ||
+      err.response?.data?.message ||
+      'Unable to resolve ticket.'
   } finally {
     resolving.value = false
   }
 }
 
 async function submitWorkLog() {
-  if (!workLogForm.work_description.trim()) {
-    workLogError.value = 'Please enter a work description.'
+  workLogError.value = ''
+  const minutes = Number(workLogForm.time_spent_minutes)
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
+    workLogError.value = 'Time spent must be between 1 and 1440 minutes.'
+    return
+  }
+
+  const descErr = validateTextLength(workLogForm.work_description, {
+    required: true,
+    min: 5,
+    max: 1000,
+    multiline: true,
+    label: 'Work description',
+  })
+  if (descErr) {
+    workLogError.value = descErr
     return
   }
 
   savingWorkLog.value = true
-  workLogError.value = ''
   try {
     await ticketStore.createWorkLog(ticketId.value, {
       work_type: workLogForm.work_type,
-      time_spent_minutes: Number(workLogForm.time_spent_minutes),
-      work_description: workLogForm.work_description.trim(),
+      time_spent_minutes: minutes,
+      work_description: sanitizeMultiLine(workLogForm.work_description),
     })
     workLogForm.work_description = ''
     workLogForm.time_spent_minutes = 30

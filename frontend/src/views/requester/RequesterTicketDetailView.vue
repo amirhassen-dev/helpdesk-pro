@@ -100,11 +100,37 @@ async function loadDetails() {
 watch(ticketId, loadDetails)
 onMounted(loadDetails)
 
+import {
+  collectFieldErrors,
+  sanitizeMultiLine,
+  sanitizeSingleLine,
+  validateTextLength,
+  validateTransactionReference,
+  validateUploadFile,
+} from '@/utils/validation'
+
 async function saveEdit() {
+  const validation = collectFieldErrors({
+    title: validateTextLength(editForm.title, { required: true, min: 5, max: 200, label: 'Title' }),
+    description: validateTextLength(editForm.description, {
+      required: true,
+      min: 15,
+      max: 5000,
+      multiline: true,
+      label: 'Description',
+    }),
+  })
+  if (!validation.valid) {
+    toast.show(validation.firstError, 'error')
+    return
+  }
+
   savingEdit.value = true
   try {
     await ticketStore.updateTicket(ticketId.value, {
       ...editForm,
+      title: sanitizeSingleLine(editForm.title),
+      description: sanitizeMultiLine(editForm.description),
       category_id: Number(editForm.category_id),
     })
     editing.value = false
@@ -150,14 +176,33 @@ function handleFileDrop(event) {
 }
 
 async function submitPaymentProof() {
-  submittingPayment.value = true
   paymentError.value = ''
+
+  const refErr = validateTransactionReference(paymentForm.transaction_reference, paymentForm.payment_method)
+  if (refErr) {
+    paymentError.value = refErr
+    return
+  }
+
+  const requiresProof = ['bank_transfer', 'telebirr'].includes(paymentForm.payment_method)
+  const fileErr = validateUploadFile(proofFile.value, {
+    required: requiresProof,
+    allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
+    label: 'Proof file',
+  })
+  if (fileErr) {
+    paymentError.value = fileErr
+    return
+  }
+
+  submittingPayment.value = true
 
   try {
     const fd = new FormData()
     fd.append('payment_method', paymentForm.payment_method)
-    if (paymentForm.transaction_reference) {
-      fd.append('transaction_reference', paymentForm.transaction_reference)
+    const cleanedRef = sanitizeSingleLine(paymentForm.transaction_reference)
+    if (cleanedRef) {
+      fd.append('transaction_reference', cleanedRef)
     }
     if (proofFile.value) {
       fd.append('proof_file', proofFile.value)

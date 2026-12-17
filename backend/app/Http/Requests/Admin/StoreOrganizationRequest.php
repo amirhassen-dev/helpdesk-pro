@@ -2,10 +2,19 @@
 
 namespace App\Http\Requests\Admin;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\Http\Requests\BaseApiFormRequest;
+use App\Rules\ValidPhoneNumber;
 
-class StoreOrganizationRequest extends FormRequest
+class StoreOrganizationRequest extends BaseApiFormRequest
 {
+    protected array $emailFields = ['contact_email'];
+
+    protected array $phoneFields = ['contact_phone'];
+
+    protected array $singleLineTextFields = ['organization_name'];
+
+    protected array $multiLineTextFields = ['address'];
+
     public function authorize(): bool
     {
         return true;
@@ -17,10 +26,16 @@ class StoreOrganizationRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'organization_name' => ['required', 'string', 'max:255', 'unique:customer_organizations,organization_name'],
-            'contact_email' => ['nullable', 'string', 'email', 'max:255'],
-            'contact_phone' => ['nullable', 'string', 'max:30'],
-            'address' => ['nullable', 'string'],
+            'organization_name' => [
+                'required',
+                'string',
+                'min:2',
+                'max:180',
+                'unique:customer_organizations,organization_name',
+            ],
+            'contact_email' => ['nullable', 'string', 'lowercase', 'email:rfc', 'max:190'],
+            'contact_phone' => ['nullable', 'string', new ValidPhoneNumber()],
+            'address' => ['nullable', 'string', 'max:500'],
             'is_active' => ['nullable', 'boolean'],
         ];
     }

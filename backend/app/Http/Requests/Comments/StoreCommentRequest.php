@@ -2,11 +2,13 @@
 
 namespace App\Http\Requests\Comments;
 
+use App\Http\Requests\BaseApiFormRequest;
 use App\Models\Ticket;
-use Illuminate\Foundation\Http\FormRequest;
 
-class StoreCommentRequest extends FormRequest
+class StoreCommentRequest extends BaseApiFormRequest
 {
+    protected array $multiLineTextFields = ['message'];
+
     public function authorize(): bool
     {
         $ticket = Ticket::find($this->route('id'));
@@ -23,7 +25,7 @@ class StoreCommentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'message' => ['required', 'string', 'max:5000'],
+            'message' => ['required', 'string', 'min:1', 'max:2000'],
             'is_internal' => ['nullable', 'boolean'],
         ];
     }

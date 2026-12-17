@@ -116,8 +116,8 @@ class PasswordResetTest extends TestCase
         $this->postJson('/api/v1/auth/reset-password', [
             'token' => $capturedToken,
             'email' => 'reset.me@example.com',
-            'password' => 'new-secure-password-456',
-            'password_confirmation' => 'new-secure-password-456',
+            'password' => 'NewSecurePass456!',
+            'password_confirmation' => 'NewSecurePass456!',
         ])->assertOk();
 
         // Token deleted from password_reset_tokens
@@ -139,7 +139,7 @@ class PasswordResetTest extends TestCase
 
         $this->postJson('/api/v1/auth/login', [
             'email' => 'reset.me@example.com',
-            'password' => 'new-secure-password-456',
+            'password' => 'NewSecurePass456!',
         ])->assertOk();
     }
 
@@ -153,8 +153,8 @@ class PasswordResetTest extends TestCase
         $this->postJson('/api/v1/auth/reset-password', [
             'token' => 'invalid-token-value',
             'email' => 'valid@example.com',
-            'password' => 'new-secure-password-456',
-            'password_confirmation' => 'new-secure-password-456',
+            'password' => 'NewSecurePass456!',
+            'password_confirmation' => 'NewSecurePass456!',
         ])->assertStatus(422)
             ->assertJsonValidationErrors(['email']);
     }

@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useTicketStore } from '@/stores/tickets'
 import { useToastStore } from '@/stores/toast'
+import { sanitizeMultiLine, validateTextLength } from '@/utils/validation'
 
 const props = defineProps({
   ticketId: { type: Number, required: true },
@@ -40,12 +41,23 @@ function initials(name) {
 }
 
 async function submitComment() {
-  if (!message.value.trim()) return
-  submitting.value = true
   errorMessage.value = ''
+  const err = validateTextLength(message.value, {
+    required: true,
+    min: 1,
+    max: 2000,
+    multiline: true,
+    label: 'Comment message',
+  })
+  if (err) {
+    errorMessage.value = err
+    return
+  }
+
+  submitting.value = true
   try {
     await ticketStore.createComment(props.ticketId, {
-      message: message.value,
+      message: sanitizeMultiLine(message.value),
       is_internal: props.allowInternalToggle ? isInternal.value : false,
     })
     message.value = ''
@@ -64,9 +76,21 @@ function startEdit(comment) {
 }
 
 async function saveEdit(commentId) {
-  if (!editingMessage.value.trim()) return
+  const err = validateTextLength(editingMessage.value, {
+    required: true,
+    min: 1,
+    max: 2000,
+    multiline: true,
+    label: 'Comment message',
+  })
+  if (err) {
+    toast.show(err, 'error')
+    return
+  }
   try {
-    await ticketStore.updateComment(commentId, props.ticketId, { message: editingMessage.value })
+    await ticketStore.updateComment(commentId, props.ticketId, {
+      message: sanitizeMultiLine(editingMessage.value),
+    })
     editingCommentId.value = null
     toast.show('Comment updated.')
   } catch (err) {

@@ -6,6 +6,15 @@ import { useAuthStore } from '@/stores/auth'
 import { useServiceLocationStore } from '@/stores/serviceLocations'
 import { useTicketStore } from '@/stores/tickets'
 import { useToastStore } from '@/stores/toast'
+import {
+  collectFieldErrors,
+  normalizePhoneNumber,
+  sanitizeMultiLine,
+  sanitizeSingleLine,
+  validatePhoneNumber,
+  validateTextLength,
+  validateUploadFile,
+} from '@/utils/validation'
 
 const auth = useAuthStore()
 const locationStore = useServiceLocationStore()
@@ -57,6 +66,15 @@ onMounted(async () => {
 function addFiles(fileList) {
   const incoming = Array.from(fileList || [])
   for (const file of incoming) {
+    const fileErr = validateUploadFile(file, {
+      required: false,
+      allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'txt'],
+      label: 'Attachment',
+    })
+    if (fileErr) {
+      toast.show(`${file.name}: ${fileErr}`, 'error')
+      continue
+    }
     if (!stagedFiles.value.some((f) => f.name === file.name && f.size === file.size)) {
       stagedFiles.value.push(file)
     }
@@ -85,14 +103,40 @@ function formatSize(bytes) {
 }
 
 async function submitTicket() {
-  submitting.value = true
   formError.value = ''
   fieldErrors.value = {}
 
+  const validation = collectFieldErrors({
+    title: validateTextLength(form.title, { required: true, min: 5, max: 200, label: 'Ticket title' }),
+    category_id: form.category_id ? null : 'Please select a problem category.',
+    priority: ['low', 'medium', 'high', 'critical'].includes(form.priority)
+      ? null
+      : 'Please select a priority level.',
+    contact_phone: validatePhoneNumber(form.contact_phone, { required: true, label: 'Contact phone' }),
+    description: validateTextLength(form.description, {
+      required: true,
+      min: 15,
+      max: 5000,
+      multiline: true,
+      label: 'Detailed description',
+    }),
+  })
+  if (!validation.valid) {
+    formError.value = 'Please correct the highlighted errors.'
+    fieldErrors.value = validation.errors
+    return
+  }
+
+  submitting.value = true
+
   try {
     const res = await ticketStore.createTicket({
-      ...form,
+      title: sanitizeSingleLine(form.title),
+      description: sanitizeMultiLine(form.description),
       category_id: Number(form.category_id),
+      priority: form.priority,
+      contact_phone: normalizePhoneNumber(form.contact_phone),
+      preferred_support_method: form.preferred_support_method || 'no_preference',
       service_location_id:
         form.preferred_support_method === 'physical' && form.service_location_id
           ? Number(form.service_location_id)
@@ -147,6 +191,7 @@ async function submitTicket() {
         <!-- 70% Form Card -->
         <form
           class="space-y-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-7"
+          novalidate
           @submit.prevent="submitTicket"
         >
           <div

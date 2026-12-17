@@ -2,10 +2,14 @@
 
 namespace App\Http\Requests\ServiceLocations;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\Http\Requests\BaseApiFormRequest;
 
-class UpdateServiceLocationRequest extends FormRequest
+class UpdateServiceLocationRequest extends BaseApiFormRequest
 {
+    protected array $singleLineTextFields = ['city', 'sub_city', 'woreda', 'house_number'];
+
+    protected array $multiLineTextFields = ['address', 'additional_information'];
+
     public function authorize(): bool
     {
         return true;
@@ -17,12 +21,12 @@ class UpdateServiceLocationRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'city' => ['required', 'string', 'max:120'],
-            'sub_city' => ['required', 'string', 'max:120'],
-            'woreda' => ['nullable', 'string', 'max:120'],
-            'house_number' => ['nullable', 'string', 'max:120'],
-            'address' => ['required', 'string', 'max:500'],
-            'additional_information' => ['nullable', 'string', 'max:1000'],
+            'city' => ['required', 'string', 'min:2', 'max:255'],
+            'sub_city' => ['required', 'string', 'min:2', 'max:255'],
+            'woreda' => ['nullable', 'string', 'max:255'],
+            'house_number' => ['nullable', 'string', 'max:255'],
+            'address' => ['required', 'string', 'min:2', 'max:255'],
+            'additional_information' => ['nullable', 'string', 'max:255'],
         ];
     }
 }

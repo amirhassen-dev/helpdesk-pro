@@ -2,11 +2,13 @@
 
 namespace App\Http\Requests\Tickets;
 
+use App\Http\Requests\BaseApiFormRequest;
 use App\Models\Ticket;
-use Illuminate\Foundation\Http\FormRequest;
 
-class ResolveTicketRequest extends FormRequest
+class ResolveTicketRequest extends BaseApiFormRequest
 {
+    protected array $multiLineTextFields = ['root_cause', 'resolution_notes'];
+
     public function authorize(): bool
     {
         $ticket = Ticket::find($this->route('id'));
@@ -23,8 +25,8 @@ class ResolveTicketRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'root_cause' => ['required', 'string', 'min:5', 'max:2000'],
-            'resolution_notes' => ['required', 'string', 'min:5', 'max:5000'],
+            'root_cause' => ['required', 'string', 'min:10', 'max:2000'],
+            'resolution_notes' => ['required', 'string', 'min:10', 'max:2000'],
         ];
     }
 }

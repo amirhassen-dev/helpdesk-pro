@@ -2,7 +2,20 @@
 import { reactive, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import PasswordInput from '@/components/PasswordInput.vue'
+import PasswordRequirementsHint from '@/components/PasswordRequirementsHint.vue'
 import { useAuthStore } from '@/stores/auth'
+import {
+  collectFieldErrors,
+  normalizePhoneNumber,
+  sanitizeEmail,
+  sanitizeMultiLine,
+  sanitizeSingleLine,
+  validateEmail,
+  validatePersonName,
+  validatePhoneNumber,
+  validateStrongPassword,
+  validateTextLength,
+} from '@/utils/validation'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -27,20 +40,61 @@ async function submitRegister() {
   errorMessage.value = ''
   fieldErrors.value = {}
 
+  const checks = {
+    name: validatePersonName(form.name, 'Full name'),
+    email: validateEmail(form.email, { required: true, label: 'Email' }),
+    phone: validatePhoneNumber(form.phone, { required: true, label: 'Phone number' }),
+    password: validateStrongPassword(form.password, {
+      required: true,
+      confirmation: form.password_confirmation,
+      checkConfirmation: true,
+    }),
+  }
+
+  if (form.customer_type === 'company') {
+    checks.organization_name = validateTextLength(form.organization_name, {
+      required: true,
+      min: 2,
+      max: 180,
+      label: 'Company name',
+    })
+    checks.organization_email = validateEmail(form.organization_email, {
+      required: false,
+      label: 'Company email',
+    })
+    checks.organization_phone = validatePhoneNumber(form.organization_phone, {
+      required: false,
+      label: 'Company phone',
+    })
+    checks.organization_address = validateTextLength(form.organization_address, {
+      required: false,
+      max: 500,
+      multiline: true,
+      label: 'Company address',
+    })
+  }
+
+  const validation = collectFieldErrors(checks)
+  if (!validation.valid) {
+    errorMessage.value = 'Please correct the highlighted errors.'
+    fieldErrors.value = validation.errors
+    return
+  }
+
   const payload = {
-    name: form.name,
-    email: form.email,
-    phone: form.phone,
+    name: sanitizeSingleLine(form.name),
+    email: sanitizeEmail(form.email),
+    phone: normalizePhoneNumber(form.phone),
     password: form.password,
     password_confirmation: form.password_confirmation,
     customer_type: form.customer_type,
   }
 
   if (form.customer_type === 'company') {
-    payload.organization_name = form.organization_name
-    payload.organization_email = form.organization_email || null
-    payload.organization_phone = form.organization_phone || null
-    payload.organization_address = form.organization_address || null
+    payload.organization_name = sanitizeSingleLine(form.organization_name)
+    payload.organization_email = sanitizeEmail(form.organization_email) || null
+    payload.organization_phone = normalizePhoneNumber(form.organization_phone) || null
+    payload.organization_address = sanitizeMultiLine(form.organization_address) || null
   }
 
   try {
@@ -98,7 +152,7 @@ async function submitRegister() {
           {{ errorMessage }}
         </div>
 
-        <form class="space-y-4" @submit.prevent="submitRegister">
+        <form class="space-y-4" novalidate @submit.prevent="submitRegister">
           <!-- Segmented Customer Type Toggle -->
           <div>
             <span class="block text-sm font-medium text-slate-700">Customer Type</span>
@@ -222,6 +276,9 @@ async function submitRegister() {
                   placeholder="Street address, city"
                   class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
                 />
+                <p v-if="fieldErrors.organization_address" class="mt-1 text-xs text-red-600">
+                  {{ fieldErrors.organization_address[0] }}
+                </p>
               </div>
 
               <div class="grid gap-3 sm:grid-cols-2">
@@ -236,6 +293,9 @@ async function submitRegister() {
                     placeholder="info@company.com"
                     class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs focus:border-blue-600 focus:outline-none"
                   />
+                  <p v-if="fieldErrors.organization_email" class="mt-1 text-xs text-red-600">
+                    {{ fieldErrors.organization_email[0] }}
+                  </p>
                 </div>
 
                 <div>
@@ -249,6 +309,9 @@ async function submitRegister() {
                     placeholder="+251115500000"
                     class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-xs focus:border-blue-600 focus:outline-none"
                   />
+                  <p v-if="fieldErrors.organization_phone" class="mt-1 text-xs text-red-600">
+                    {{ fieldErrors.organization_phone[0] }}
+                  </p>
                 </div>
               </div>
             </div>
@@ -262,10 +325,12 @@ async function submitRegister() {
               id="reg-password"
               v-model="form.password"
               minlength="8"
+              maxlength="64"
               autocomplete="new-password"
-              placeholder="Min 8 characters"
+              placeholder="Min 8 chars, mixed case, number & symbol"
               class="mt-1.5"
             />
+            <PasswordRequirementsHint :password="form.password" />
             <p v-if="fieldErrors.password" class="mt-1 text-xs text-red-600">
               {{ fieldErrors.password[0] }}
             </p>

@@ -2,11 +2,13 @@
 
 namespace App\Http\Requests\Appointments;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\Http\Requests\BaseApiFormRequest;
 use Illuminate\Validation\Rule;
 
-class UpdateAppointmentStatusRequest extends FormRequest
+class UpdateAppointmentStatusRequest extends BaseApiFormRequest
 {
+    protected array $multiLineTextFields = ['notes'];
+
     public function authorize(): bool
     {
         return true;
@@ -19,7 +21,7 @@ class UpdateAppointmentStatusRequest extends FormRequest
     {
         return [
             'status' => ['required', Rule::in(['confirmed', 'rescheduled', 'completed', 'cancelled'])],
-            'notes' => ['nullable', 'string', 'max:2000'],
+            'notes' => ['nullable', 'string', 'max:1000'],
         ];
     }
 }

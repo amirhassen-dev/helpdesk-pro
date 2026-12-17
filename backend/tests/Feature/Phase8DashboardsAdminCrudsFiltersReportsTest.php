@@ -385,6 +385,7 @@ class Phase8DashboardsAdminCrudsFiltersReportsTest extends TestCase
                 'email' => 'hana.emp@helpdesk.local',
                 'phone' => '+251933445566',
                 'password' => 'Password123!',
+                'password_confirmation' => 'Password123!',
                 'role' => 'requester',
                 'user_type' => 'internal',
                 'department_id' => $ctx['deptHr']->id,

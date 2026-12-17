@@ -74,6 +74,7 @@ class AuthController extends Controller
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             return response()->json([
+                'success' => false,
                 'message' => 'Invalid email or password.',
                 'errors' => [
                     'email' => ['The provided credentials are incorrect.'],
@@ -148,6 +149,7 @@ class AuthController extends Controller
 
         if ($status !== Password::PASSWORD_RESET) {
             return response()->json([
+                'success' => false,
                 'message' => __($status),
                 'errors' => [
                     'email' => [__($status)],

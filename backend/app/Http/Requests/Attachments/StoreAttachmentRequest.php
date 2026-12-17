@@ -2,10 +2,10 @@
 
 namespace App\Http\Requests\Attachments;
 
+use App\Http\Requests\BaseApiFormRequest;
 use App\Models\Ticket;
-use Illuminate\Foundation\Http\FormRequest;
 
-class StoreAttachmentRequest extends FormRequest
+class StoreAttachmentRequest extends BaseApiFormRequest
 {
     public function authorize(): bool
     {

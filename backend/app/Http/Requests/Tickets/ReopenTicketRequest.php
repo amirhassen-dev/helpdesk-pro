@@ -2,11 +2,13 @@
 
 namespace App\Http\Requests\Tickets;
 
+use App\Http\Requests\BaseApiFormRequest;
 use App\Models\Ticket;
-use Illuminate\Foundation\Http\FormRequest;
 
-class ReopenTicketRequest extends FormRequest
+class ReopenTicketRequest extends BaseApiFormRequest
 {
+    protected array $multiLineTextFields = ['note'];
+
     public function authorize(): bool
     {
         $ticket = Ticket::find($this->route('id'));
@@ -23,7 +25,7 @@ class ReopenTicketRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'note' => ['required', 'string', 'min:3', 'max:2000'],
+            'note' => ['required', 'string', 'min:5', 'max:1000'],
         ];
     }
 }

@@ -6,6 +6,7 @@ import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import Pagination from '@/components/Pagination.vue'
 import { useAdminManagementStore } from '@/stores/adminManagement'
 import { useToastStore } from '@/stores/toast'
+import { collectFieldErrors, sanitizeMultiLine, sanitizeSingleLine, validateTextLength } from '@/utils/validation'
 
 const store = useAdminManagementStore()
 const toast = useToastStore()
@@ -72,13 +73,29 @@ function openEditModal(dept) {
 }
 
 async function submitForm() {
-  saving.value = true
   formError.value = ''
   fieldErrors.value = {}
+
+  const validation = collectFieldErrors({
+    name: validateTextLength(form.name, { required: true, min: 2, max: 100, label: 'Department name' }),
+    description: validateTextLength(form.description, {
+      required: false,
+      max: 1000,
+      multiline: true,
+      label: 'Description',
+    }),
+  })
+  if (!validation.valid) {
+    formError.value = 'Please correct the highlighted errors.'
+    fieldErrors.value = validation.errors
+    return
+  }
+
+  saving.value = true
   try {
     const payload = {
-      name: form.name,
-      description: form.description || null,
+      name: sanitizeSingleLine(form.name),
+      description: sanitizeMultiLine(form.description) || null,
       is_active: Boolean(form.is_active),
     }
     if (isEditMode.value) {
@@ -257,7 +274,7 @@ onMounted(() => loadDepartments(1))
           </button>
         </div>
 
-        <form class="mt-4 space-y-4" @submit.prevent="submitForm">
+        <form class="mt-4 space-y-4" novalidate @submit.prevent="submitForm">
           <div
             v-if="formError"
             class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
@@ -283,8 +300,12 @@ onMounted(() => loadDepartments(1))
             <textarea
               v-model="form.description"
               rows="3"
+              maxlength="1000"
               class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
             />
+            <p v-if="fieldErrors.description" class="mt-1 text-xs text-red-600">
+              {{ fieldErrors.description[0] }}
+            </p>
           </div>
 
           <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700">

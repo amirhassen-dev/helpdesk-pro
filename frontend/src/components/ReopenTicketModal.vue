@@ -1,7 +1,8 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { sanitizeMultiLine, validateTextLength } from '@/utils/validation'
 
-defineProps({
+const props = defineProps({
   open: { type: Boolean, default: false },
   submitting: { type: Boolean, default: false },
   errorMessage: { type: String, default: '' },
@@ -9,10 +10,24 @@ defineProps({
 
 const emit = defineEmits(['close', 'submit'])
 const note = ref('')
+const localError = ref('')
+
+const displayError = computed(() => localError.value || props.errorMessage)
 
 function handleSubmit() {
-  if (!note.value.trim()) return
-  emit('submit', note.value)
+  localError.value = ''
+  const err = validateTextLength(note.value, {
+    required: true,
+    min: 5,
+    max: 1000,
+    multiline: true,
+    label: 'Reopen reason',
+  })
+  if (err) {
+    localError.value = err
+    return
+  }
+  emit('submit', sanitizeMultiLine(note.value))
 }
 </script>
 
@@ -35,12 +50,12 @@ function handleSubmit() {
         history.
       </p>
 
-      <form class="mt-4 space-y-4" @submit.prevent="handleSubmit">
+      <form class="mt-4 space-y-4" novalidate @submit.prevent="handleSubmit">
         <div
-          v-if="errorMessage"
+          v-if="displayError"
           class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
         >
-          {{ errorMessage }}
+          {{ displayError }}
         </div>
 
         <div>
@@ -49,7 +64,8 @@ function handleSubmit() {
             v-model="note"
             rows="3"
             required
-            minlength="3"
+            minlength="5"
+            maxlength="1000"
             placeholder="Explain why the issue needs further work..."
             class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
           />

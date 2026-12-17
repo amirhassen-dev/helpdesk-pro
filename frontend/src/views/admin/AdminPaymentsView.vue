@@ -7,6 +7,7 @@ import Pagination from '@/components/Pagination.vue'
 import PaymentStatusBadge from '@/components/PaymentStatusBadge.vue'
 import { useQuotationPaymentStore } from '@/stores/quotationsPayments'
 import { useToastStore } from '@/stores/toast'
+import { sanitizeMultiLine, validateTextLength } from '@/utils/validation'
 
 const qpStore = useQuotationPaymentStore()
 const toast = useToastStore()
@@ -103,8 +104,15 @@ function openRejectModal(payment) {
 
 async function submitRejection() {
   if (!rejectPaymentTarget.value) return
-  if (!rejectionReason.value.trim()) {
-    rejectError.value = 'Rejection reason is required.'
+  const reasonError = validateTextLength(rejectionReason.value, {
+    required: true,
+    min: 5,
+    max: 1000,
+    multiline: true,
+    label: 'Rejection reason',
+  })
+  if (reasonError) {
+    rejectError.value = reasonError
     return
   }
 
@@ -113,7 +121,7 @@ async function submitRejection() {
   try {
     await qpStore.verifyPayment(rejectPaymentTarget.value.id, {
       action: 'reject',
-      rejection_reason: rejectionReason.value,
+      rejection_reason: sanitizeMultiLine(rejectionReason.value),
     })
     toast.show('Payment proof rejected.')
     rejectPaymentTarget.value = null

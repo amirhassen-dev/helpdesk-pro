@@ -5,6 +5,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import LoadingSkeleton from '@/components/LoadingSkeleton.vue'
 import { useServiceLocationStore } from '@/stores/serviceLocations'
 import { useToastStore } from '@/stores/toast'
+import { collectFieldErrors, sanitizeMultiLine, sanitizeSingleLine, validateTextLength } from '@/utils/validation'
 
 const store = useServiceLocationStore()
 const toast = useToastStore()
@@ -13,6 +14,7 @@ const modalOpen = ref(false)
 const editingId = ref(null)
 const saving = ref(false)
 const formError = ref('')
+const fieldErrors = ref({})
 
 const form = reactive({
   city: 'Addis Ababa',
@@ -32,6 +34,7 @@ onMounted(() => {
 function openAddModal() {
   editingId.value = null
   formError.value = ''
+  fieldErrors.value = {}
   Object.assign(form, {
     city: 'Addis Ababa',
     sub_city: '',
@@ -46,6 +49,7 @@ function openAddModal() {
 function openEditModal(loc) {
   editingId.value = loc.id
   formError.value = ''
+  fieldErrors.value = {}
   Object.assign(form, {
     city: loc.city,
     sub_city: loc.sub_city || '',
@@ -58,16 +62,47 @@ function openEditModal(loc) {
 }
 
 async function saveLocation() {
-  saving.value = true
   formError.value = ''
+  fieldErrors.value = {}
+
+  const validation = collectFieldErrors({
+    city: validateTextLength(form.city, { required: true, min: 2, max: 255, label: 'City' }),
+    sub_city: validateTextLength(form.sub_city, { required: true, min: 2, max: 255, label: 'Sub-city' }),
+    woreda: validateTextLength(form.woreda, { required: false, max: 255, label: 'Woreda' }),
+    house_number: validateTextLength(form.house_number, {
+      required: false,
+      max: 255,
+      label: 'House / Suite #',
+    }),
+    address: validateTextLength(form.address, {
+      required: true,
+      min: 2,
+      max: 255,
+      multiline: true,
+      label: 'Address',
+    }),
+    additional_information: validateTextLength(form.additional_information, {
+      required: false,
+      max: 255,
+      multiline: true,
+      label: 'Additional information',
+    }),
+  })
+  if (!validation.valid) {
+    formError.value = 'Please correct the highlighted errors.'
+    fieldErrors.value = validation.errors
+    return
+  }
+
+  saving.value = true
   try {
     const payload = {
-      city: form.city,
-      sub_city: form.sub_city,
-      woreda: form.woreda || null,
-      house_number: form.house_number || null,
-      address: form.address,
-      additional_information: form.additional_information || null,
+      city: sanitizeSingleLine(form.city),
+      sub_city: sanitizeSingleLine(form.sub_city),
+      woreda: sanitizeSingleLine(form.woreda) || null,
+      house_number: sanitizeSingleLine(form.house_number) || null,
+      address: sanitizeMultiLine(form.address),
+      additional_information: sanitizeMultiLine(form.additional_information) || null,
     }
 
     if (isEdit.value) {
@@ -79,6 +114,7 @@ async function saveLocation() {
     }
     modalOpen.value = false
   } catch (err) {
+    fieldErrors.value = err.response?.data?.errors || {}
     formError.value = err.response?.data?.message || 'Unable to save service location.'
   } finally {
     saving.value = false
@@ -199,7 +235,7 @@ async function removeLocation(loc) {
           </button>
         </div>
 
-        <form class="space-y-4 p-6" @submit.prevent="saveLocation">
+        <form class="space-y-4 p-6" novalidate @submit.prevent="saveLocation">
           <div
             v-if="formError"
             class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
@@ -216,6 +252,9 @@ async function removeLocation(loc) {
                 required
                 class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm"
               />
+              <p v-if="fieldErrors.city" class="mt-1 text-xs text-red-600">
+                {{ fieldErrors.city[0] }}
+              </p>
             </div>
             <div>
               <label class="block text-xs font-medium text-slate-700">Sub-City *</label>
@@ -226,6 +265,9 @@ async function removeLocation(loc) {
                 placeholder="Bole"
                 class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm"
               />
+              <p v-if="fieldErrors.sub_city" class="mt-1 text-xs text-red-600">
+                {{ fieldErrors.sub_city[0] }}
+              </p>
             </div>
             <div>
               <label class="block text-xs font-medium text-slate-700">Woreda</label>
@@ -235,6 +277,9 @@ async function removeLocation(loc) {
                 placeholder="03"
                 class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm"
               />
+              <p v-if="fieldErrors.woreda" class="mt-1 text-xs text-red-600">
+                {{ fieldErrors.woreda[0] }}
+              </p>
             </div>
             <div>
               <label class="block text-xs font-medium text-slate-700">House / Suite #</label>
@@ -244,6 +289,9 @@ async function removeLocation(loc) {
                 placeholder="B-412"
                 class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm"
               />
+              <p v-if="fieldErrors.house_number" class="mt-1 text-xs text-red-600">
+                {{ fieldErrors.house_number[0] }}
+              </p>
             </div>
           </div>
 
@@ -256,6 +304,9 @@ async function removeLocation(loc) {
               placeholder="Near Edna Mall, Bole Medhanialem"
               class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm"
             />
+            <p v-if="fieldErrors.address" class="mt-1 text-xs text-red-600">
+              {{ fieldErrors.address[0] }}
+            </p>
           </div>
 
           <div>
@@ -266,6 +317,9 @@ async function removeLocation(loc) {
               placeholder="Floor, building gate instructions, or reception contact..."
               class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm"
             />
+            <p v-if="fieldErrors.additional_information" class="mt-1 text-xs text-red-600">
+              {{ fieldErrors.additional_information[0] }}
+            </p>
           </div>
 
           <div class="flex justify-end gap-2 border-t border-[#E2E8F0] pt-4">

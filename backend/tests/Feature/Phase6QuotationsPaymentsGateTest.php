@@ -81,8 +81,8 @@ class Phase6QuotationsPaymentsGateTest extends TestCase
         // Resolve blocked while unpaid (422)
         $this->actingAs($ctx['agent'])
             ->postJson("/api/v1/tickets/{$ticketId}/resolve", [
-                'root_cause' => 'Bad PSU',
-                'resolution_notes' => 'Replaced unit.',
+                'root_cause' => 'Defective power supply unit',
+                'resolution_notes' => 'Replaced unit with tested spare.',
             ])
             ->assertStatus(422)
             ->assertJsonPath('message', 'Payment must be verified by Admin before resolving this ticket.');

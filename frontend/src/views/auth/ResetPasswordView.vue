@@ -2,7 +2,9 @@
 import { computed, reactive, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import PasswordInput from '@/components/PasswordInput.vue'
+import PasswordRequirementsHint from '@/components/PasswordRequirementsHint.vue'
 import { useAuthStore } from '@/stores/auth'
+import { collectFieldErrors, sanitizeEmail, validateEmail, validateStrongPassword } from '@/utils/validation'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -30,10 +32,24 @@ async function submitResetPassword() {
     return
   }
 
+  const validation = collectFieldErrors({
+    email: validateEmail(email.value, { required: true, label: 'Account email' }),
+    password: validateStrongPassword(form.password, {
+      required: true,
+      confirmation: form.password_confirmation,
+      checkConfirmation: true,
+    }),
+  })
+  if (!validation.valid) {
+    errorMessage.value = 'Please correct the highlighted errors.'
+    fieldErrors.value = validation.errors
+    return
+  }
+
   try {
     const data = await auth.resetPassword({
-      token: token.value,
-      email: email.value,
+      token: token.value.trim(),
+      email: sanitizeEmail(email.value),
       password: form.password,
       password_confirmation: form.password_confirmation,
     })
@@ -118,7 +134,7 @@ async function submitResetPassword() {
             {{ errorMessage }}
           </div>
 
-          <form class="space-y-4" @submit.prevent="submitResetPassword">
+          <form class="space-y-4" novalidate @submit.prevent="submitResetPassword">
             <div>
               <label class="block text-sm font-medium text-slate-700">Account Email</label>
               <input
@@ -140,10 +156,12 @@ async function submitResetPassword() {
                 id="new-password"
                 v-model="form.password"
                 minlength="8"
+                maxlength="64"
                 autocomplete="new-password"
-                placeholder="Min 8 characters"
+                placeholder="Min 8 chars, mixed case, number & symbol"
                 class="mt-1.5"
               />
+              <PasswordRequirementsHint :password="form.password" />
               <p v-if="fieldErrors.password" class="mt-1 text-xs text-red-600">
                 {{ fieldErrors.password[0] }}
               </p>

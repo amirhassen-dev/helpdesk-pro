@@ -2,10 +2,12 @@
 
 namespace App\Http\Requests\Auth;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\Http\Requests\BaseApiFormRequest;
 
-class ForgotPasswordRequest extends FormRequest
+class ForgotPasswordRequest extends BaseApiFormRequest
 {
+    protected array $emailFields = ['email'];
+
     public function authorize(): bool
     {
         return true;
@@ -19,7 +21,7 @@ class ForgotPasswordRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email', 'max:255'],
+            'email' => ['required', 'string', 'lowercase', 'email:rfc', 'max:190'],
         ];
     }
 }
