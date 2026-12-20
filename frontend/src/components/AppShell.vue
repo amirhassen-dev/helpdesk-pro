@@ -27,6 +27,12 @@ const roleBadgeLabel = computed(() => {
   return 'User'
 })
 
+const roleBadgeClass = computed(() => {
+  if (auth.role === 'admin') return 'bg-blue-50 text-blue-700 ring-blue-200/80'
+  if (auth.role === 'agent') return 'bg-indigo-50 text-indigo-700 ring-indigo-200/80'
+  return 'bg-emerald-50 text-emerald-700 ring-emerald-200/80'
+})
+
 const navGroups = computed(() => {
   if (auth.role === 'admin') {
     return [
@@ -114,10 +120,13 @@ async function handleLogout() {
       class="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-slate-200 bg-white lg:flex"
     >
       <!-- Brand Header -->
-      <div class="flex h-16 items-center justify-between gap-2 border-b border-slate-200 px-4">
-        <RouterLink :to="auth.homeRoute" class="flex items-center gap-2.5">
+      <div class="flex h-16 shrink-0 items-center border-b border-slate-200 px-3.5">
+        <RouterLink
+          :to="auth.homeRoute"
+          class="group flex w-full min-w-0 items-center gap-2.5 rounded-lg p-1 transition hover:bg-slate-50"
+        >
           <div
-            class="flex h-8 w-8 items-center justify-center rounded-lg bg-[#2563EB] text-white shadow-sm"
+            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 text-white shadow-sm ring-1 ring-blue-700/20"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -125,27 +134,31 @@ async function handleLogout() {
               fill="none"
               stroke="currentColor"
               stroke-width="2"
-              class="h-4 w-4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="h-[18px] w-[18px]"
               aria-hidden="true"
             >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"
-              />
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
             </svg>
           </div>
-          <div>
-            <p class="text-sm font-bold leading-tight tracking-tight text-slate-900">HelpDesk Pro</p>
-            <p class="font-mono text-[10px] font-medium text-slate-500">Enterprise v5.0</p>
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-[14px] font-bold leading-none tracking-tight text-slate-900">
+              HelpDesk Pro
+            </p>
+            <div class="mt-1.5 flex items-center gap-1.5">
+              <span class="whitespace-nowrap text-[10px] font-medium leading-none text-slate-500">
+                Enterprise v5.0
+              </span>
+              <span
+                class="inline-flex shrink-0 items-center rounded px-1.5 py-[2px] text-[9px] font-bold uppercase leading-none tracking-wider ring-1 ring-inset"
+                :class="roleBadgeClass"
+              >
+                {{ roleBadgeLabel }}
+              </span>
+            </div>
           </div>
         </RouterLink>
-
-        <span
-          class="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-blue-700 ring-1 ring-blue-200"
-        >
-          {{ roleBadgeLabel }}
-        </span>
       </div>
 
       <!-- Icon-led Grouped Navigation -->
@@ -291,16 +304,45 @@ async function handleLogout() {
     <div v-if="mobileMenuOpen" class="fixed inset-0 z-40 lg:hidden">
       <div class="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]" @click="mobileMenuOpen = false" />
       <aside class="fixed inset-y-0 left-0 flex w-64 flex-col bg-white shadow-xl">
-        <div class="flex h-16 items-center justify-between border-b border-slate-200 px-4">
-          <div class="flex items-center gap-2">
-            <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#2563EB] text-white">
-              <span class="font-mono text-xs font-bold">HD</span>
+        <div class="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4">
+          <div class="flex min-w-0 items-center gap-2.5">
+            <div
+              class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-blue-600 to-blue-700 text-white shadow-sm ring-1 ring-blue-700/20"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="h-4 w-4"
+                aria-hidden="true"
+              >
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              </svg>
             </div>
-            <span class="text-sm font-bold text-slate-900">HelpDesk Pro</span>
+            <div class="min-w-0">
+              <p class="truncate text-sm font-bold leading-none tracking-tight text-slate-900">
+                HelpDesk Pro
+              </p>
+              <div class="mt-1 flex items-center gap-1.5">
+                <span class="whitespace-nowrap text-[10px] font-medium leading-none text-slate-500">
+                  Enterprise v5.0
+                </span>
+                <span
+                  class="inline-flex shrink-0 items-center rounded px-1.5 py-[2px] text-[9px] font-bold uppercase leading-none tracking-wider ring-1 ring-inset"
+                  :class="roleBadgeClass"
+                >
+                  {{ roleBadgeLabel }}
+                </span>
+              </div>
+            </div>
           </div>
           <button
             type="button"
-            class="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600"
+            class="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
             @click="mobileMenuOpen = false"
           >
             Close
