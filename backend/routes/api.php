@@ -42,9 +42,11 @@ Route::prefix('v1')->group(function () {
         Route::post('/login', [AuthController::class, 'login'])
             ->middleware('throttle:5,1');
         Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])
-            ->middleware('throttle:password-reset');
+            ->middleware('throttle:5,1,forgot-password');
+        Route::post('/verify-otp', [AuthController::class, 'verifyOtp'])
+            ->middleware('throttle:5,1,verify-otp');
         Route::post('/reset-password', [AuthController::class, 'resetPassword'])
-            ->middleware('throttle:password-reset');
+            ->middleware('throttle:5,1,reset-password');
 
         Route::middleware(['auth:sanctum', 'idle.timeout', 'active'])->group(function () {
             Route::post('/logout', [AuthController::class, 'logout']);

@@ -106,6 +106,16 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  async function verifyOtp(payload) {
+    loading.value = true
+    try {
+      const { data } = await api.post('/auth/verify-otp', payload)
+      return data
+    } finally {
+      loading.value = false
+    }
+  }
+
   async function resetPassword(payload) {
     loading.value = true
     try {
@@ -131,6 +141,7 @@ export const useAuthStore = defineStore('auth', () => {
     fetchMe,
     logout,
     forgotPassword,
+    verifyOtp,
     resetPassword,
     clearAuth,
   }

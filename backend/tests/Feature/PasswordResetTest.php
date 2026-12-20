@@ -2,13 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Mail\PasswordResetOtpMail;
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class PasswordResetTest extends TestCase
@@ -17,13 +16,13 @@ class PasswordResetTest extends TestCase
 
     public function test_forgot_password_prevents_email_enumeration_and_inactive_accounts(): void
     {
-        Notification::fake();
+        Mail::fake();
 
-        $activeUser = User::factory()->create([
+        User::factory()->create([
             'email' => 'active.user@example.com',
             'is_active' => true,
         ]);
-        $inactiveUser = User::factory()->create([
+        User::factory()->create([
             'email' => 'inactive.user@example.com',
             'is_active' => false,
         ]);
@@ -46,23 +45,25 @@ class PasswordResetTest extends TestCase
         $this->assertSame($res1->json('message'), $res2->json('message'));
         $this->assertSame($res1->json('message'), $res3->json('message'));
 
-        Notification::assertSentTo($activeUser, ResetPassword::class, function (ResetPassword $notification) use ($activeUser) {
-            $mail = $notification->toMail($activeUser);
-            $this->assertStringStartsWith('http://localhost:5173/reset-password?token=', $mail->actionUrl);
-            $this->assertStringContainsString('email='.urlencode($activeUser->email), $mail->actionUrl);
+        $record = DB::table('password_reset_tokens')
+            ->where('email', 'active.user@example.com')
+            ->first();
 
-            return true;
-        });
+        $this->assertNotNull($record);
+        $this->assertMatchesRegularExpression('/^\d{6}$/', (string) $record->token);
+        $this->assertStringNotContainsString((string) $record->token, $res1->getContent());
 
-        Notification::assertNotSentTo($inactiveUser, ResetPassword::class);
-        $this->assertDatabaseHas('password_reset_tokens', ['email' => 'active.user@example.com']);
+        Mail::assertSent(PasswordResetOtpMail::class, 1);
+        Mail::assertSent(PasswordResetOtpMail::class, fn (PasswordResetOtpMail $mail): bool => $mail->hasTo('active.user@example.com'));
+        Mail::assertNotSent(PasswordResetOtpMail::class, fn (PasswordResetOtpMail $mail): bool => $mail->hasTo('inactive.user@example.com'));
+
         $this->assertDatabaseMissing('password_reset_tokens', ['email' => 'nonexistent@example.com']);
         $this->assertDatabaseMissing('password_reset_tokens', ['email' => 'inactive.user@example.com']);
     }
 
     public function test_forgot_password_is_rate_limited_after_five_attempts(): void
     {
-        Notification::fake();
+        Mail::fake();
 
         for ($i = 1; $i <= 5; $i++) {
             $this->postJson('/api/v1/auth/forgot-password', [
@@ -78,15 +79,14 @@ class PasswordResetTest extends TestCase
 
     public function test_reset_password_updates_password_and_closes_all_old_sessions_and_tokens(): void
     {
-        Notification::fake();
+        Mail::fake();
 
         $user = User::factory()->create([
             'email' => 'reset.me@example.com',
-            'password' => 'old-password-123',
+            'password' => 'OldPassword123!',
             'is_active' => true,
         ]);
 
-        // Create 2 active Sanctum tokens + 1 DB session row representing old logins
         $oldToken1 = $user->createToken('laptop')->plainTextToken;
         $user->createToken('mobile');
 
@@ -103,38 +103,34 @@ class PasswordResetTest extends TestCase
             'email' => 'reset.me@example.com',
         ])->assertOk();
 
-        $capturedToken = null;
-        Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use (&$capturedToken) {
-            $capturedToken = $notification->token;
+        $otp = (string) DB::table('password_reset_tokens')
+            ->where('email', 'reset.me@example.com')
+            ->value('token');
 
-            return true;
-        });
+        $this->assertMatchesRegularExpression('/^\d{6}$/', $otp);
 
-        $this->assertNotNull($capturedToken);
-
-        // Reset password using token + email from Vue URL
-        $this->postJson('/api/v1/auth/reset-password', [
-            'token' => $capturedToken,
+        $this->postJson('/api/v1/auth/verify-otp', [
             'email' => 'reset.me@example.com',
+            'otp' => $otp,
+        ])->assertOk();
+
+        $this->postJson('/api/v1/auth/reset-password', [
+            'email' => 'reset.me@example.com',
+            'otp' => $otp,
             'password' => 'NewSecurePass456!',
             'password_confirmation' => 'NewSecurePass456!',
         ])->assertOk();
 
-        // Token deleted from password_reset_tokens
         $this->assertDatabaseMissing('password_reset_tokens', ['email' => 'reset.me@example.com']);
-
-        // All old Sanctum tokens and DB sessions revoked
         $this->assertDatabaseCount('personal_access_tokens', 0);
         $this->assertDatabaseMissing('sessions', ['user_id' => $user->id]);
 
-        // Old Sanctum token is rejected
         $this->app['auth']->forgetGuards();
         $this->withToken($oldToken1)->getJson('/api/v1/auth/me')->assertUnauthorized();
 
-        // Old password fails, new password succeeds
         $this->postJson('/api/v1/auth/login', [
             'email' => 'reset.me@example.com',
-            'password' => 'old-password-123',
+            'password' => 'OldPassword123!',
         ])->assertStatus(422);
 
         $this->postJson('/api/v1/auth/login', [
@@ -143,7 +139,7 @@ class PasswordResetTest extends TestCase
         ])->assertOk();
     }
 
-    public function test_reset_password_rejects_invalid_token(): void
+    public function test_reset_password_rejects_invalid_otp(): void
     {
         User::factory()->create([
             'email' => 'valid@example.com',
@@ -151,31 +147,33 @@ class PasswordResetTest extends TestCase
         ]);
 
         $this->postJson('/api/v1/auth/reset-password', [
-            'token' => 'invalid-token-value',
             'email' => 'valid@example.com',
+            'otp' => '999999',
             'password' => 'NewSecurePass456!',
             'password_confirmation' => 'NewSecurePass456!',
         ])->assertStatus(422)
-            ->assertJsonValidationErrors(['email']);
+            ->assertJsonValidationErrors(['otp']);
     }
 
-    public function test_local_log_mailer_writes_clean_single_line_to_password_resets_log(): void
+    public function test_local_log_mailer_writes_clean_single_line_otp_to_password_resets_log(): void
     {
         Mail::fake();
 
         $originalStoragePath = $this->app->storagePath();
         $originalEnv = $this->app['env'];
         $originalMailer = config('mail.default');
-        $tempStoragePath = sys_get_temp_dir().DIRECTORY_SEPARATOR.'helpdesk_reset_log_'.uniqid();
+        $tempStoragePath = sys_get_temp_dir().DIRECTORY_SEPARATOR.'helpdesk_otp_log_'.uniqid();
         File::ensureDirectoryExists($tempStoragePath.DIRECTORY_SEPARATOR.'logs');
 
         try {
             $this->app->useStoragePath($tempStoragePath);
 
-            $user = User::factory()->create([
+            User::factory()->create([
                 'email' => 'logtest@example.com',
                 'is_active' => true,
             ]);
+
+            $resetLogPath = $tempStoragePath.DIRECTORY_SEPARATOR.'logs'.DIRECTORY_SEPARATOR.'password_resets.log';
 
             // Production should never write local reset log files.
             $this->app['env'] = 'production';
@@ -185,10 +183,9 @@ class PasswordResetTest extends TestCase
                 'email' => 'logtest@example.com',
             ])->assertOk();
 
-            $resetLogPath = $tempStoragePath.DIRECTORY_SEPARATOR.'logs'.DIRECTORY_SEPARATOR.'password_resets.log';
             $this->assertFileDoesNotExist($resetLogPath);
 
-            // Local + log mailer writes a single clean line with the Vue reset URL.
+            // Local + log mailer writes a single clean line with the 6-digit OTP.
             $this->app['env'] = 'local';
             config(['mail.default' => 'log']);
 
@@ -200,7 +197,7 @@ class PasswordResetTest extends TestCase
             $lines = file($resetLogPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
             $this->assertCount(1, $lines);
             $this->assertMatchesRegularExpression(
-                '/^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] logtest@example\.com => http:\/\/localhost:5173\/reset-password\?token=[^&]+&email=logtest%40example\.com$/',
+                '/^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] logtest@example\.com => OTP: \d{6} \(expires \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\)$/',
                 $lines[0]
             );
         } finally {

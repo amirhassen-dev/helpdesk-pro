@@ -8,7 +8,7 @@ class ResetPasswordRequest extends BaseApiFormRequest
 {
     protected array $emailFields = ['email'];
 
-    protected array $singleLineTextFields = ['token'];
+    protected array $singleLineTextFields = ['otp'];
 
     public function authorize(): bool
     {
@@ -21,8 +21,8 @@ class ResetPasswordRequest extends BaseApiFormRequest
     public function rules(): array
     {
         return [
-            'token' => ['required', 'string'],
             'email' => ['required', 'string', 'lowercase', 'email:rfc', 'max:190'],
+            'otp' => ['required', 'string', 'digits:6'],
             'password' => ['required', 'string', 'min:8', 'max:64', 'confirmed', $this->strongPasswordRule()],
         ];
     }
@@ -32,6 +32,10 @@ class ResetPasswordRequest extends BaseApiFormRequest
      */
     public function messages(): array
     {
-        return $this->passwordValidationMessages();
+        return [
+            ...$this->passwordValidationMessages(),
+            'otp.required' => 'Please enter the 6-digit verification code.',
+            'otp.digits' => 'The verification code must be exactly 6 digits.',
+        ];
     }
 }

@@ -20,6 +20,7 @@ const errorMessage = ref('')
 const fieldErrors = ref({})
 
 const isIdleTimeout = computed(() => route.query.reason === 'idle_timeout')
+const isResetSuccess = computed(() => route.query.reset === 'success')
 
 onMounted(() => {
   const rememberedEmail = localStorage.getItem('helpdesk_remembered_email')
@@ -67,9 +68,30 @@ async function submitLogin() {
       <p class="mt-1 text-xs text-slate-600">Sign in to your support &amp; billing workspace</p>
     </div>
 
+    <!-- Password Reset Success Banner -->
+    <div
+      v-if="isResetSuccess && !errorMessage"
+      class="mb-4 flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs font-medium text-emerald-800"
+      role="status"
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        class="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
+        aria-hidden="true"
+      >
+        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+        <polyline points="22 4 12 14.01 9 11.01" />
+      </svg>
+      <span>Password reset successful. Sign in with your new password.</span>
+    </div>
+
     <!-- Idle Timeout Banner -->
     <div
-      v-if="isIdleTimeout && !errorMessage"
+      v-if="isIdleTimeout && !errorMessage && !isResetSuccess"
       class="mb-4 flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-900"
       role="alert"
     >

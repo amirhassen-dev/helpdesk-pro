@@ -2,11 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Mail\PasswordResetOtpMail;
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class AuthAndRoleTest extends TestCase
@@ -111,9 +112,8 @@ class AuthAndRoleTest extends TestCase
         ])->assertStatus(429);
     }
 
-    public function test_password_reset_revokes_all_previous_sanctum_tokens(): void
+    public function test_otp_password_reset_enforces_expiry_attempts_and_revokes_tokens(): void
     {
-        Notification::fake();
         Mail::fake();
 
         $user = User::factory()->create([
@@ -126,26 +126,99 @@ class AuthAndRoleTest extends TestCase
         $user->createToken('mobile-browser');
         $this->assertDatabaseCount('personal_access_tokens', 2);
 
-        $this->postJson('/api/v1/auth/forgot-password', [
+        // 1. Request OTP -> stores 6-digit numeric OTP, never leaks in JSON response.
+        $forgotRes = $this->postJson('/api/v1/auth/forgot-password', [
             'email' => 'reset.tokens@example.com',
-        ])->assertOk();
+        ])->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('message', 'If an account with that email exists, a 6-digit reset code has been generated.');
 
-        $resetToken = null;
-        Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use (&$resetToken): bool {
-            $resetToken = $notification->token;
+        $record = DB::table('password_reset_tokens')
+            ->where('email', 'reset.tokens@example.com')
+            ->first();
 
-            return true;
-        });
+        $this->assertNotNull($record);
+        $this->assertMatchesRegularExpression('/^\d{6}$/', (string) $record->token);
+        $this->assertSame(0, (int) $record->attempts);
+        $this->assertNotNull($record->expires_at);
+        $this->assertStringNotContainsString((string) $record->token, $forgotRes->getContent());
 
-        $this->assertNotNull($resetToken);
+        Mail::assertSent(PasswordResetOtpMail::class, fn (PasswordResetOtpMail $mail): bool => $mail->hasTo('reset.tokens@example.com') && $mail->otp === (string) $record->token);
 
+        $otp = (string) $record->token;
+        $wrongOtp = $otp === '000000' ? '999999' : '000000';
+
+        // 2. Wrong OTP fails 422, increments attempts, and does NOT change password.
         $this->postJson('/api/v1/auth/reset-password', [
-            'token' => $resetToken,
             'email' => 'reset.tokens@example.com',
+            'otp' => $wrongOtp,
             'password' => 'NewPassword456!',
             'password_confirmation' => 'NewPassword456!',
-        ])->assertOk();
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors(['otp']);
 
+        $this->assertSame(
+            1,
+            (int) DB::table('password_reset_tokens')->where('email', 'reset.tokens@example.com')->value('attempts')
+        );
+        $this->assertTrue(Hash::check('OldPassword123!', $user->fresh()->password));
+
+        // 3. After 5 failed attempts total, OTP record is deleted/invalidated.
+        for ($i = 2; $i <= 5; $i++) {
+            $this->postJson('/api/v1/auth/verify-otp', [
+                'email' => 'reset.tokens@example.com',
+                'otp' => $wrongOtp,
+            ])->assertStatus(422)
+                ->assertJsonValidationErrors(['otp']);
+        }
+
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => 'reset.tokens@example.com']);
+
+        // Advance past the 1-minute per-endpoint rate-limit window before testing expiry & happy path.
+        $this->travel(61)->seconds();
+
+        // 4. Expired OTP fails with 422 and is removed.
+        DB::table('password_reset_tokens')->insert([
+            'email' => 'reset.tokens@example.com',
+            'token' => '123456',
+            'attempts' => 0,
+            'created_at' => now()->subMinutes(15),
+            'expires_at' => now()->subMinute(),
+        ]);
+
+        $this->postJson('/api/v1/auth/verify-otp', [
+            'email' => 'reset.tokens@example.com',
+            'otp' => '123456',
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors(['otp']);
+
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => 'reset.tokens@example.com']);
+
+        // 5. Fresh valid OTP succeeds via verify-otp and reset-password, deletes OTP, revokes tokens.
+        DB::table('password_reset_tokens')->insert([
+            'email' => 'reset.tokens@example.com',
+            'token' => '654321',
+            'attempts' => 0,
+            'created_at' => now(),
+            'expires_at' => now()->addMinutes(10),
+        ]);
+
+        $this->postJson('/api/v1/auth/verify-otp', [
+            'email' => 'reset.tokens@example.com',
+            'otp' => '654321',
+        ])->assertOk()
+            ->assertJsonPath('success', true);
+
+        $this->postJson('/api/v1/auth/reset-password', [
+            'email' => 'reset.tokens@example.com',
+            'otp' => '654321',
+            'password' => 'NewPassword456!',
+            'password_confirmation' => 'NewPassword456!',
+        ])->assertOk()
+            ->assertJsonPath('success', true);
+
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => 'reset.tokens@example.com']);
+        $this->assertTrue(Hash::check('NewPassword456!', $user->fresh()->password));
         $this->assertDatabaseCount('personal_access_tokens', 0);
 
         $this->app['auth']->forgetGuards();
