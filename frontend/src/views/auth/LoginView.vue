@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import PasswordInput from '@/components/PasswordInput.vue'
+import AuthLayout from '@/layouts/AuthLayout.vue'
 import { useAuthStore } from '@/stores/auth'
 import { collectFieldErrors, sanitizeEmail, validateEmail } from '@/utils/validation'
 
@@ -60,134 +61,129 @@ async function submitLogin() {
 </script>
 
 <template>
-  <div class="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] px-4 py-10">
-    <div class="w-full max-w-[440px] space-y-6">
-      <!-- Brand Header -->
-      <div class="text-center">
-        <div class="inline-flex items-center gap-2.5">
-          <div
-            class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              class="h-5 w-5"
-              aria-hidden="true"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"
-              />
-            </svg>
-          </div>
-          <span class="text-xl font-bold tracking-tight text-slate-900">HelpDesk Pro</span>
-        </div>
-        <h1 class="mt-4 text-2xl font-semibold tracking-tight text-slate-900">Welcome back</h1>
-        <p class="mt-1 text-sm text-slate-600">
-          Sign in to your support &amp; billing workspace
-        </p>
-      </div>
-
-      <!-- Auth Card -->
-      <div class="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-        <!-- Idle Timeout Banner -->
-        <div
-          v-if="isIdleTimeout && !errorMessage"
-          class="mb-5 flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-3 text-xs font-medium text-amber-900"
-          role="alert"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            class="mt-0.5 h-4 w-4 shrink-0 text-amber-600"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="12" r="10" />
-            <polyline points="12 6 12 12 16 14" />
-          </svg>
-          <span>You were automatically signed out after 5 minutes of inactivity.</span>
-        </div>
-
-        <div
-          v-if="errorMessage"
-          class="mb-5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
-        >
-          {{ errorMessage }}
-        </div>
-
-        <form class="space-y-4" novalidate @submit.prevent="submitLogin">
-          <div>
-            <label for="email" class="block text-sm font-medium text-slate-700">Email Address</label>
-            <input
-              id="email"
-              v-model="form.email"
-              type="email"
-              required
-              autocomplete="email"
-              placeholder="name@company.com"
-              class="mt-1.5 w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
-            />
-            <p v-if="fieldErrors.email" class="mt-1 text-xs text-red-600">
-              {{ fieldErrors.email[0] }}
-            </p>
-          </div>
-
-          <div>
-            <div class="flex items-center justify-between">
-              <label for="password" class="block text-sm font-medium text-slate-700">Password</label>
-              <RouterLink
-                to="/forgot-password"
-                class="text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline"
-              >
-                Forgot password?
-              </RouterLink>
-            </div>
-            <PasswordInput
-              id="password"
-              v-model="form.password"
-              autocomplete="current-password"
-              placeholder="Enter your password"
-              class="mt-1.5"
-            />
-            <p v-if="fieldErrors.password" class="mt-1 text-xs text-red-600">
-              {{ fieldErrors.password[0] }}
-            </p>
-          </div>
-
-          <div class="flex items-center justify-between pt-0.5">
-            <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600">
-              <input
-                v-model="form.remember"
-                type="checkbox"
-                class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-              />
-              Remember my email
-            </label>
-          </div>
-
-          <button
-            type="submit"
-            :disabled="auth.loading"
-            class="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-50"
-          >
-            {{ auth.loading ? 'Signing in...' : 'Sign In' }}
-          </button>
-        </form>
-
-        <p class="mt-6 text-center text-sm text-slate-600">
-          New external customer?
-          <RouterLink to="/register" class="font-semibold text-blue-600 hover:text-blue-700 hover:underline">
-            Create an account
-          </RouterLink>
-        </p>
-      </div>
+  <AuthLayout card-width="md">
+    <div class="mb-5">
+      <h1 class="text-xl font-semibold tracking-tight text-slate-900">Welcome back</h1>
+      <p class="mt-1 text-xs text-slate-600">Sign in to your support &amp; billing workspace</p>
     </div>
-  </div>
+
+    <!-- Idle Timeout Banner -->
+    <div
+      v-if="isIdleTimeout && !errorMessage"
+      class="mb-4 flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-900"
+      role="alert"
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        class="mt-0.5 h-4 w-4 shrink-0 text-amber-600"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="10" />
+        <polyline points="12 6 12 12 16 14" />
+      </svg>
+      <span>You were automatically signed out after 5 minutes of inactivity.</span>
+    </div>
+
+    <div
+      v-if="errorMessage"
+      class="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+      role="alert"
+    >
+      {{ errorMessage }}
+    </div>
+
+    <form class="space-y-3.5" novalidate @submit.prevent="submitLogin">
+      <div>
+        <label for="email" class="mb-1 block text-xs font-medium text-slate-700">
+          Email Address
+        </label>
+        <input
+          id="email"
+          v-model="form.email"
+          type="email"
+          required
+          autocomplete="email"
+          placeholder="name@company.com"
+          class="h-10 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
+        />
+        <p v-if="fieldErrors.email" class="mt-0.5 text-[11px] leading-tight text-red-600">
+          {{ fieldErrors.email[0] }}
+        </p>
+      </div>
+
+      <div>
+        <label for="password" class="mb-1 block text-xs font-medium text-slate-700">Password</label>
+        <PasswordInput
+          id="password"
+          v-model="form.password"
+          autocomplete="current-password"
+          placeholder="Enter your password"
+        />
+        <p v-if="fieldErrors.password" class="mt-0.5 text-[11px] leading-tight text-red-600">
+          {{ fieldErrors.password[0] }}
+        </p>
+      </div>
+
+      <div class="flex items-center justify-between pt-0.5">
+        <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600">
+          <input
+            v-model="form.remember"
+            type="checkbox"
+            class="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+          />
+          Remember me
+        </label>
+        <RouterLink
+          to="/forgot-password"
+          class="text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline"
+        >
+          Forgot password?
+        </RouterLink>
+      </div>
+
+      <button
+        type="submit"
+        :disabled="auth.loading"
+        class="mt-1 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 text-sm font-medium text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-50"
+      >
+        <svg
+          v-if="auth.loading"
+          class="h-4 w-4 animate-spin text-white"
+          xmlns="http://www.w3.org/2000/svg"
+          fill="none"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <circle
+            class="opacity-25"
+            cx="12"
+            cy="12"
+            r="10"
+            stroke="currentColor"
+            stroke-width="4"
+          />
+          <path
+            class="opacity-75"
+            fill="currentColor"
+            d="M4 12a8 8 0 0 1 8-8V0C5.373 0 0 5.373 0 12h4z"
+          />
+        </svg>
+        <span>{{ auth.loading ? 'Signing in...' : 'Sign In' }}</span>
+      </button>
+    </form>
+
+    <p class="mt-5 text-center text-xs text-slate-600">
+      Don't have an account?
+      <RouterLink
+        to="/register"
+        class="font-semibold text-blue-600 hover:text-blue-700 hover:underline"
+      >
+        Create one
+      </RouterLink>
+    </p>
+  </AuthLayout>
 </template>

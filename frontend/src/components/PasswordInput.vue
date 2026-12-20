@@ -7,6 +7,7 @@ defineProps({
   autocomplete: { type: String, default: 'current-password' },
   required: { type: Boolean, default: true },
   minlength: { type: [Number, String], default: undefined },
+  maxlength: { type: [Number, String], default: undefined },
   disabled: { type: Boolean, default: false },
 })
 
@@ -22,10 +23,11 @@ const visible = ref(false)
       :type="visible ? 'text' : 'password'"
       :required="required"
       :minlength="minlength"
+      :maxlength="maxlength"
       :autocomplete="autocomplete"
       :placeholder="placeholder"
       :disabled="disabled"
-      class="w-full rounded-lg border border-[#E2E8F0] bg-white py-2 pr-10 pl-3.5 text-sm text-slate-900 focus:border-[#2563EB] focus:ring-2 focus:ring-blue-500/20 focus:outline-none disabled:bg-slate-50"
+      class="h-10 w-full rounded-lg border border-slate-200 bg-white pr-9 pl-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 focus:outline-none disabled:bg-slate-50"
     />
     <button
       type="button"

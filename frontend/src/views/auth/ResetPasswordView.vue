@@ -3,8 +3,14 @@ import { computed, reactive, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import PasswordInput from '@/components/PasswordInput.vue'
 import PasswordRequirementsHint from '@/components/PasswordRequirementsHint.vue'
+import AuthLayout from '@/layouts/AuthLayout.vue'
 import { useAuthStore } from '@/stores/auth'
-import { collectFieldErrors, sanitizeEmail, validateEmail, validateStrongPassword } from '@/utils/validation'
+import {
+  collectFieldErrors,
+  sanitizeEmail,
+  validateEmail,
+  validateStrongPassword,
+} from '@/utils/validation'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -62,7 +68,8 @@ async function submitResetPassword() {
     if (res?.status === 429) {
       errorMessage.value = 'Too many attempts. Please wait a minute before trying again.'
     } else {
-      errorMessage.value = res?.data?.message || 'Unable to reset password. The link may be invalid or expired.'
+      errorMessage.value =
+        res?.data?.message || 'Unable to reset password. The link may be invalid or expired.'
       fieldErrors.value = res?.data?.errors || {}
     }
   }
@@ -70,133 +77,134 @@ async function submitResetPassword() {
 </script>
 
 <template>
-  <div class="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] px-4 py-10">
-    <div class="w-full max-w-[440px] space-y-6">
-      <div class="text-center">
-        <div class="inline-flex items-center gap-2.5">
-          <div
-            class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              class="h-5 w-5"
-              aria-hidden="true"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"
-              />
-            </svg>
-          </div>
-          <span class="text-xl font-bold tracking-tight text-slate-900">HelpDesk Pro</span>
-        </div>
-        <h1 class="mt-4 text-2xl font-semibold tracking-tight text-slate-900">Reset Password</h1>
-        <p class="mt-1 text-sm text-slate-600">
-          Choose a new password for your HelpDesk Pro account
-        </p>
-      </div>
-
-      <div class="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-        <div
-          v-if="!hasValidQuery && !successMessage"
-          class="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-800"
-        >
-          Reset token or email is missing from the URL.
-          <RouterLink to="/forgot-password" class="font-semibold underline">
-            Request a new reset link
-          </RouterLink>
-          .
-        </div>
-
-        <div
-          v-if="successMessage"
-          class="space-y-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800"
-        >
-          <p class="font-medium">{{ successMessage }}</p>
-          <RouterLink
-            to="/login"
-            class="inline-flex w-full justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
-          >
-            Go to Sign In
-          </RouterLink>
-        </div>
-
-        <template v-else>
-          <div
-            v-if="errorMessage"
-            class="mb-5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
-          >
-            {{ errorMessage }}
-          </div>
-
-          <form class="space-y-4" novalidate @submit.prevent="submitResetPassword">
-            <div>
-              <label class="block text-sm font-medium text-slate-700">Account Email</label>
-              <input
-                :value="email"
-                type="email"
-                readonly
-                class="mt-1.5 w-full rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 font-mono text-xs text-slate-600"
-              />
-              <p v-if="fieldErrors.email" class="mt-1 text-xs text-red-600">
-                {{ fieldErrors.email[0] }}
-              </p>
-            </div>
-
-            <div>
-              <label for="new-password" class="block text-sm font-medium text-slate-700">
-                New Password
-              </label>
-              <PasswordInput
-                id="new-password"
-                v-model="form.password"
-                minlength="8"
-                maxlength="64"
-                autocomplete="new-password"
-                placeholder="Min 8 chars, mixed case, number & symbol"
-                class="mt-1.5"
-              />
-              <PasswordRequirementsHint :password="form.password" />
-              <p v-if="fieldErrors.password" class="mt-1 text-xs text-red-600">
-                {{ fieldErrors.password[0] }}
-              </p>
-            </div>
-
-            <div>
-              <label for="confirm-password" class="block text-sm font-medium text-slate-700">
-                Confirm New Password
-              </label>
-              <PasswordInput
-                id="confirm-password"
-                v-model="form.password_confirmation"
-                minlength="8"
-                autocomplete="new-password"
-                placeholder="Repeat new password"
-                class="mt-1.5"
-              />
-            </div>
-
-            <button
-              type="submit"
-              :disabled="auth.loading || !hasValidQuery"
-              class="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-50"
-            >
-              {{ auth.loading ? 'Resetting password...' : 'Reset Password' }}
-            </button>
-          </form>
-        </template>
-
-        <p v-if="!successMessage" class="mt-6 text-center text-sm text-slate-600">
-          <RouterLink to="/login" class="font-semibold text-blue-600 hover:text-blue-700 hover:underline">
-            ← Back to Sign In
-          </RouterLink>
-        </p>
-      </div>
+  <AuthLayout card-width="md">
+    <div class="mb-5">
+      <h1 class="text-xl font-semibold tracking-tight text-slate-900">Reset Password</h1>
+      <p class="mt-1 text-xs text-slate-600">
+        Choose a new password for your HelpDesk Pro account
+      </p>
     </div>
-  </div>
+
+    <div
+      v-if="!hasValidQuery && !successMessage"
+      class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800"
+      role="alert"
+    >
+      Reset token or email is missing from the URL.
+      <RouterLink to="/forgot-password" class="font-semibold underline">
+        Request a new reset link
+      </RouterLink>
+      .
+    </div>
+
+    <div
+      v-if="successMessage"
+      class="space-y-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-800"
+      role="status"
+    >
+      <p class="font-medium">{{ successMessage }}</p>
+      <RouterLink
+        to="/login"
+        class="inline-flex h-10 w-full items-center justify-center rounded-lg bg-blue-600 text-sm font-medium text-white shadow-sm transition hover:bg-blue-700"
+      >
+        Go to Sign In
+      </RouterLink>
+    </div>
+
+    <template v-else>
+      <div
+        v-if="errorMessage"
+        class="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+        role="alert"
+      >
+        {{ errorMessage }}
+      </div>
+
+      <form class="space-y-3" novalidate @submit.prevent="submitResetPassword">
+        <div>
+          <label class="mb-1 block text-xs font-medium text-slate-700">Account Email</label>
+          <input
+            :value="email"
+            type="email"
+            readonly
+            class="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 font-mono text-xs text-slate-600"
+          />
+          <p v-if="fieldErrors.email" class="mt-0.5 text-[11px] leading-tight text-red-600">
+            {{ fieldErrors.email[0] }}
+          </p>
+        </div>
+
+        <div>
+          <label for="new-password" class="mb-1 block text-xs font-medium text-slate-700">
+            New Password
+          </label>
+          <PasswordInput
+            id="new-password"
+            v-model="form.password"
+            minlength="8"
+            maxlength="64"
+            autocomplete="new-password"
+            placeholder="Create new password"
+          />
+          <PasswordRequirementsHint :password="form.password" />
+          <p v-if="fieldErrors.password" class="mt-0.5 text-[11px] leading-tight text-red-600">
+            {{ fieldErrors.password[0] }}
+          </p>
+        </div>
+
+        <div>
+          <label for="confirm-password" class="mb-1 block text-xs font-medium text-slate-700">
+            Confirm New Password
+          </label>
+          <PasswordInput
+            id="confirm-password"
+            v-model="form.password_confirmation"
+            minlength="8"
+            maxlength="64"
+            autocomplete="new-password"
+            placeholder="Repeat new password"
+          />
+        </div>
+
+        <button
+          type="submit"
+          :disabled="auth.loading || !hasValidQuery"
+          class="mt-1 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 text-sm font-medium text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-50"
+        >
+          <svg
+            v-if="auth.loading"
+            class="h-4 w-4 animate-spin text-white"
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <circle
+              class="opacity-25"
+              cx="12"
+              cy="12"
+              r="10"
+              stroke="currentColor"
+              stroke-width="4"
+            />
+            <path
+              class="opacity-75"
+              fill="currentColor"
+              d="M4 12a8 8 0 0 1 8-8V0C5.373 0 0 5.373 0 12h4z"
+            />
+          </svg>
+          <span>{{ auth.loading ? 'Resetting password...' : 'Reset Password' }}</span>
+        </button>
+      </form>
+    </template>
+
+    <p v-if="!successMessage" class="mt-5 text-center text-xs text-slate-600">
+      <RouterLink
+        to="/login"
+        class="font-semibold text-blue-600 hover:text-blue-700 hover:underline"
+      >
+        ← Back to Sign In
+      </RouterLink>
+    </p>
+  </AuthLayout>
 </template>
